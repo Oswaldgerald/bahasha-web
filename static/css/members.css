@@ -853,6 +853,21 @@
     justify-content: flex-start;
 }
 
+.member-address-extra {
+    border-top: 1px solid var(--color-border);
+    margin: 16px 0;
+    padding-top: 12px;
+}
+
+.member-address-extra summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.member-address-extra[open] summary {
+    margin-bottom: 12px;
+}
+
 .member-photo-editor {
     align-items: center;
     background: var(--color-surface-muted);

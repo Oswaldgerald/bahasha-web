@@ -65,6 +65,16 @@ class Member(models.Model):
 
     demographics = models.TextField(blank=True, null=True)
 
+    date_of_birth = models.DateField(blank=True, null=True)
+    is_baptized = models.BooleanField(blank=True, null=True)
+    is_confirmed = models.BooleanField(blank=True, null=True)
+    residence_area = models.CharField(max_length=120, blank=True)
+    residence_neighborhood = models.CharField(max_length=120, blank=True)
+    residence_street = models.CharField(max_length=120, blank=True)
+    residence_house_number = models.CharField(max_length=40, blank=True)
+    residence_directions = models.CharField(max_length=255, blank=True)
+    participates_online_only = models.BooleanField(default=False)
+
     approval_status = models.CharField(
         max_length=20, choices=APPROVAL_STATUS, default="PENDING"
     )

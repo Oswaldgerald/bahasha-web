@@ -20,7 +20,7 @@ def validate_church_groups(church, church_groups):
 
 
 @transaction.atomic
-def create_member(data):
+def create_member(data, *, profile=None):
     """Atomically create a user, member profile, photo, and group memberships."""
 
     church_groups = list(data.get("church_groups") or [])
@@ -54,6 +54,7 @@ def create_member(data):
         approval_status=data["approval_status"],
         approved_at=timezone.now() if is_approved else None,
         is_active=is_active,
+        **(profile or {}),
     )
     member.full_clean()
     member.save()
@@ -65,7 +66,7 @@ def create_member(data):
 
 
 @transaction.atomic
-def update_member(member, data):
+def update_member(member, data, *, profile=None):
     """Atomically update linked account and membership details."""
 
     church_groups = list(data.get("church_groups") or [])
@@ -90,6 +91,8 @@ def update_member(member, data):
     member.demographics = data.get("demographics") or ""
     member.approval_status = data["approval_status"]
     member.is_active = data["is_active"] and is_approved
+    for name, value in (profile or {}).items():
+        setattr(member, name, value)
 
     if member.approval_status == "APPROVED":
         member.approved_at = member.approved_at or timezone.now()

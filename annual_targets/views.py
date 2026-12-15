@@ -41,9 +41,14 @@ def annual_target_create(request):
             messages.success(request, "Annual target created successfully.")
             return redirect("web_annual_targets")
     else:
-        form = MemberAnnualTargetForm(request_user=request.user)
+        form = MemberAnnualTargetForm(
+            request_user=request.user, member_id=request.GET.get("member")
+        )
 
-    return render(request, "annual_targets/create.html", {"form": form})
+    return render(request, "annual_targets/create.html", {
+        "form": form,
+        "pledge_periods": form.pledge_preview_periods(),
+    })
 
 
 @finance_management_required

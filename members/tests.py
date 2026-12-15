@@ -13,7 +13,7 @@ from churches.models import Church, ChurchGroup
 from jumuiya.models import Jumuiya
 from users.models import User
 
-from .forms import MemberCreateForm
+from .forms import MemberCreateForm, MemberEditForm
 from .csv_io import MemberCsvImportError, import_members_csv
 from .models import Member
 from .services import approve_member, create_member, reject_member
@@ -173,6 +173,35 @@ class MemberFormTests(TestCase):
         self.assertQuerySetEqual(form.fields["church"].queryset, [self.church])
         self.assertQuerySetEqual(form.fields["jumuiya"].queryset, [self.jumuiya])
         self.assertQuerySetEqual(form.fields["church_groups"].queryset, [self.choir])
+
+    def test_profile_details_persist_on_create_and_edit(self):
+        data = self.form_data(
+            date_of_birth="1990-09-03", is_baptized="true", is_confirmed="false",
+            residence_area="Kinondoni", residence_directions="Near the primary school",
+            participates_online_only="on",
+        )
+        form = MemberCreateForm(data, request_user=self.admin)
+        self.assertTrue(form.is_valid(), form.errors)
+        member = form.save()
+        member.refresh_from_db()
+        self.assertEqual(member.date_of_birth.isoformat(), "1990-09-03")
+        self.assertIs(member.is_baptized, True)
+        self.assertIs(member.is_confirmed, False)
+        self.assertTrue(member.participates_online_only)
+
+        data.update(residence_street="Mbuyuni Road", is_active="on")
+        edit = MemberEditForm(data, member=member, request_user=self.admin)
+        self.assertTrue(edit.is_valid(), edit.errors)
+        edit.save()
+        member.refresh_from_db()
+        self.assertEqual(member.residence_area, "Kinondoni")
+        self.assertEqual(member.residence_street, "Mbuyuni Road")
+        self.assertEqual(member.residence_directions, "Near the primary school")
+
+    def test_profile_rejects_future_birth_date(self):
+        form = MemberCreateForm(self.form_data(date_of_birth="2999-01-01"), request_user=self.admin)
+        self.assertFalse(form.is_valid())
+        self.assertIn("date_of_birth", form.errors)
         self.assertEqual(
             form.fields["phone_country_code"].choices[0],
             ("255", "Tanzania (+255)"),

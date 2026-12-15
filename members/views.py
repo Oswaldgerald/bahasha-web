@@ -27,7 +27,7 @@ from .csv_io import (
 )
 from .forms import MemberCreateForm, MemberCsvUploadForm, MemberEditForm
 from web.pagination import paginate_queryset
-from web.access import member_management_required, scope_queryset_to_church
+from web.access import FINANCE_MANAGEMENT_ROLES, member_management_required, scope_queryset_to_church
 
 
 MEMBER_CSV_ROLES = {"ADMIN", "MAIN_PASTOR"}
@@ -280,6 +280,7 @@ def member_detail(request, member_id):
         "contribution_count": contribution_count,
         "total_contributed": total_contributed,
         "target_summary": target_summary,
+        "can_manage_targets": request.user.is_superuser or request.user.role in FINANCE_MANAGEMENT_ROLES,
     }
 
     return render(request, "members/member_detail.html", context)

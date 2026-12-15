@@ -8,6 +8,31 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings_test
+      DJANGO_DEBUG: "False"
+      DJANGO_SECRET_KEY: bahasha-disposable-ci-test-key-not-for-deployment
+      PAYMENT_PROVIDER_MODE: live
+      POSTGRES_DB: bahasha_ci
+      POSTGRES_USER: bahasha_ci
+      POSTGRES_PASSWORD: bahasha_ci
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: "5432"
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: bahasha_ci
+          POSTGRES_USER: bahasha_ci
+          POSTGRES_PASSWORD: bahasha_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bahasha_ci -d bahasha_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
     steps:
       - uses: actions/checkout@v4
@@ -21,10 +46,10 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Run Django checks
-        run: python manage.py check --settings=config.settings_test
+        run: python manage.py check
 
       - name: Check for missing migrations
-        run: python manage.py makemigrations --check --dry-run --settings=config.settings_test
+        run: python manage.py makemigrations --check --dry-run
 
       - name: Run tests
-        run: python manage.py test --settings=config.settings_test
+        run: python manage.py test --noinput

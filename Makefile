@@ -23,7 +23,7 @@ check:
 	$(DOCKER_COMPOSE) exec -T web python manage.py check
 
 test:
-	$(DOCKER_COMPOSE) exec -T web python manage.py test --settings=config.settings_test
+	$(DOCKER_COMPOSE) run --rm --build --entrypoint python -e DJANGO_DEBUG=False -e PAYMENT_PROVIDER_MODE=live web manage.py test --settings=config.settings_test
 
 migrations:
 	$(DOCKER_COMPOSE) exec -T web python manage.py migrate

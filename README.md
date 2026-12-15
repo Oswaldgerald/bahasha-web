@@ -8,7 +8,7 @@ Bahasha is a Django application for church membership and contribution managemen
 - PostgreSQL 17
 - Gunicorn and WhiteNoise for production
 - Docker Compose for local and production-like environments
-- SQLite in-memory database for isolated tests
+- PostgreSQL for development, production, and isolated test databases
 
 Web request handlers live with the Django app that owns the feature. `web/urls.py`
 is the routing table only; it must not contain business or presentation logic.
@@ -113,10 +113,18 @@ make shell
 make down
 ```
 
-Tests use an in-memory SQLite database and do not modify local PostgreSQL data. They can also run directly from the virtual environment:
+From the project directory, `make test` builds the current source and runs
+Django against a separate PostgreSQL database named `test_<POSTGRES_DB>`.
+The application database is not modified. GitHub Actions uses a disposable
+PostgreSQL 17 service. Test email and uploaded files are kept in memory.
+
+To run tests directly from the virtual environment, first point all five
+`POSTGRES_*` connection variables at a development PostgreSQL instance and
+set a test-only `DJANGO_SECRET_KEY`. The database user must be allowed to
+create databases. Then run:
 
 ```sh
-venv/bin/python manage.py test --settings=config.settings_test
+DJANGO_DEBUG=False PAYMENT_PROVIDER_MODE=live venv/bin/python manage.py test --settings=config.settings_test
 ```
 
 When dependencies change, rebuild the image with `make up` or `make dev`.

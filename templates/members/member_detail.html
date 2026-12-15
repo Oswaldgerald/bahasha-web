@@ -71,6 +71,9 @@
             <div><dt>Email</dt><dd>{{ member.user.email|default:"Not provided" }}</dd></div>
             <div><dt>Gender</dt><dd>{{ member.get_gender_display|default:"Not provided" }}</dd></div>
             <div><dt>Marital Status</dt><dd>{{ member.get_marital_status_display|default:"Not provided" }}</dd></div>
+            <div><dt>Date of birth</dt><dd>{{ member.date_of_birth|date:"d M Y"|default:"Not provided" }}</dd></div>
+            <div><dt>Baptized</dt><dd>{{ member.is_baptized|yesno:"Yes,No,Not recorded" }}</dd></div>
+            <div><dt>Confirmed</dt><dd>{{ member.is_confirmed|yesno:"Yes,No,Not recorded" }}</dd></div>
             <div><dt>Church</dt><dd>{{ member.church.church_name }}</dd></div>
             <div><dt>Jumuiya</dt><dd>{{ member.jumuiya.name|default:"Not assigned" }}</dd></div>
         </dl>
@@ -111,7 +114,24 @@
 
 <section class="card member-data-card">
     <div class="member-section-heading">
+        <div><h2>Residence</h2><p>Mahali anapoishi</p></div>
+    </div>
+    <dl class="member-details-grid">
+        <div><dt>Area</dt><dd>{{ member.residence_area|default:"Not provided" }}</dd></div>
+        <div><dt>Neighborhood</dt><dd>{{ member.residence_neighborhood|default:"Not provided" }}</dd></div>
+        {% if member.residence_street %}<div><dt>Street</dt><dd>{{ member.residence_street }}</dd></div>{% endif %}
+        {% if member.residence_house_number %}<div><dt>House number</dt><dd>{{ member.residence_house_number }}</dd></div>{% endif %}
+        {% if member.residence_directions %}<div><dt>Directions</dt><dd>{{ member.residence_directions }}</dd></div>{% endif %}
+        {% if member.participates_online_only %}<div><dt>Participation</dt><dd>Online only</dd></div>{% endif %}
+    </dl>
+</section>
+
+<section class="card member-data-card">
+    <div class="member-section-heading">
         <div><h2>Annual Targets</h2><p>Contribution commitments by category</p></div>
+        {% if can_manage_targets %}
+            <a class="btn-secondary" href="{% url 'web_annual_target_create' %}?member={{ member.pk }}"><i data-lucide="plus" aria-hidden="true"></i> Add pledge</a>
+        {% endif %}
     </div>
     <div class="member-table-wrap">
         <table class="data-table member-history-table{% if not targets %} is-empty{% endif %}">

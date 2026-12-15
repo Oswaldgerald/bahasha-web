@@ -9,6 +9,7 @@ from churches.models import Church
 from financial_years.models import FinancialYear
 from members.models import Member
 from users.models import User
+from web.forms import MemberAnnualTargetForm
 
 
 class MemberAnnualTargetTests(TestCase):
@@ -56,4 +57,37 @@ class MemberAnnualTargetTests(TestCase):
         self.assertEqual(target.remaining_amount, Decimal("750.00"))
         self.assertEqual(target.completion_percentage, Decimal("25.00"))
 
-# Create your tests here.
+    def pledge_form(self, **overrides):
+        data = {
+            "member": self.member.pk,
+            "church": self.church.pk,
+            "financial_year": self.financial_year.pk,
+            "category": self.category.pk,
+            "contributed_amount": "0",
+            "weekly_amount": "1000",
+            "confirm_weekly_amount": "on",
+        }
+        return MemberAnnualTargetForm(data | overrides)
+
+    def test_weekly_pledge_uses_actual_sundays_in_the_year(self):
+        self.financial_year.start_date = date(2023, 1, 1)
+        self.financial_year.end_date = date(2023, 12, 31)
+        self.financial_year.save()
+        form = self.pledge_form()
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.save().target_amount, Decimal("53000.00"))
+
+    def test_weekly_pledge_requires_confirmation(self):
+        form = self.pledge_form(confirm_weekly_amount="")
+        self.assertIn("confirm_weekly_amount", form.errors)
+
+    def test_weekly_pledge_rejects_annual_category_and_mixed_amounts(self):
+        self.category.frequency = "ANNUAL"
+        self.category.save()
+        self.assertIn("weekly_amount", self.pledge_form().errors)
+        self.assertIn("weekly_amount", self.pledge_form(target_amount="100").errors)
+
+    def test_annual_pledge_can_still_be_saved_directly(self):
+        form = self.pledge_form(weekly_amount="", target_amount="10000")
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.save().target_amount, Decimal("10000.00"))

@@ -1,4 +1,6 @@
 from django import forms
+from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from churches.models import Church
 from jumuiya.models import Jumuiya
 from financial_years.models import FinancialYear
@@ -120,6 +122,9 @@ class GenerateWeeksForm(forms.Form):
 class MemberAnnualTargetForm(forms.ModelForm):
     """Edit a member target with church-scoped related choices."""
 
+    weekly_amount = forms.DecimalField(required=False, max_digits=15, decimal_places=2, min_value=0)
+    confirm_weekly_amount = forms.BooleanField(required=False)
+
     class Meta:
         model = MemberAnnualTarget
         fields = [
@@ -131,11 +136,65 @@ class MemberAnnualTargetForm(forms.ModelForm):
             "contributed_amount",
         ]
 
-    def __init__(self, *args, request_user=None, **kwargs):
-        """Scope all target relationships to the requesting user's church."""
+    def __init__(self, *args, request_user=None, member_id=None, **kwargs):
+        """Scope target relationships and prefill from an authorized member."""
 
         super().__init__(*args, **kwargs)
         scope_financial_form_fields(self, request_user)
+        self.fields["target_amount"].validators.append(MinValueValidator(0))
+        self.fields["target_amount"].widget.attrs["min"] = 0
+        if self.instance.pk:
+            del self.fields["weekly_amount"]
+            del self.fields["confirm_weekly_amount"]
+        else:
+            self.fields["target_amount"].required = False
+            if member_id and member_id.isascii() and member_id.isdecimal() and len(member_id) < 19:
+                member = self.fields["member"].queryset.filter(pk=member_id).first()
+                if member:
+                    self.initial.update(member=member.pk, church=member.church_id)
+
+    def pledge_preview_periods(self):
+        """Map each selectable financial year to its Sunday count."""
+        return {
+            str(year.pk): self.sunday_count(year)
+            for year in self.fields["financial_year"].queryset
+        }
+
+    @staticmethod
+    def sunday_count(year):
+        """Count Sundays within the financial year, including both endpoints."""
+        days = (year.end_date - year.start_date).days
+        first_sunday = (6 - year.start_date.weekday()) % 7
+        return max(0, (days - first_sunday) // 7 + 1)
+
+    def clean(self):
+        """Validate pledge entry and convert a confirmed weekly amount."""
+        cleaned = super().clean()
+        weekly = cleaned.get("weekly_amount")
+        annual = cleaned.get("target_amount")
+        if weekly is None:
+            if annual is None and not self.has_error("target_amount") and not self.has_error("weekly_amount"):
+                self.add_error("target_amount", "Enter an annual or weekly pledge.")
+            return cleaned
+        if annual is not None:
+            self.add_error("weekly_amount", "Enter either a weekly amount or an annual amount, not both.")
+        category = cleaned.get("category")
+        year = cleaned.get("financial_year")
+        if not category or category.frequency != "WEEKLY":
+            self.add_error("weekly_amount", "Choose a weekly contribution category.")
+        if not cleaned.get("confirm_weekly_amount"):
+            self.add_error("confirm_weekly_amount", "Confirm that the weekly amount should be converted to an annual target.")
+        if year and not self.has_error("weekly_amount"):
+            sundays = self.sunday_count(year)
+            amount = weekly * sundays
+            if not sundays:
+                self.add_error("weekly_amount", "The financial year contains no Sundays.")
+            else:
+                try:
+                    cleaned["target_amount"] = self.fields["target_amount"].clean(amount)
+                except ValidationError:
+                    self.add_error("weekly_amount", "The calculated annual amount is too large.")
+        return cleaned
 
 
 class ContributionForm(forms.ModelForm):

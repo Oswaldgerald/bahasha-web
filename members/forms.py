@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib.auth.password_validation import validate_password
+from django.utils import timezone
 
 from churches.models import Church, ChurchGroup
 from jumuiya.models import Jumuiya
@@ -13,6 +14,13 @@ from users.profile_pictures import validate_profile_picture
 
 from .models import Member
 from .services import create_member, update_member
+
+
+PROFILE_FIELDS = (
+    "date_of_birth", "is_baptized", "is_confirmed", "residence_area",
+    "residence_neighborhood", "residence_street", "residence_house_number",
+    "residence_directions", "participates_online_only",
+)
 
 
 class MemberCsvUploadForm(forms.Form):
@@ -87,6 +95,18 @@ class MemberBaseForm(forms.Form):
         required=False,
     )
     demographics = forms.CharField(widget=forms.Textarea, required=False)
+    date_of_birth = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    is_baptized = forms.NullBooleanField(required=False)
+    is_confirmed = forms.NullBooleanField(required=False)
+    residence_area = forms.CharField(max_length=120, required=False)
+    residence_neighborhood = forms.CharField(max_length=120, required=False)
+    residence_street = forms.CharField(max_length=120, required=False)
+    residence_house_number = forms.CharField(max_length=40, required=False)
+    residence_directions = forms.CharField(
+        max_length=255, required=False,
+        widget=forms.Textarea(attrs={"rows": 2, "placeholder": "Mfano: karibu na shule ya msingi"}),
+    )
+    participates_online_only = forms.BooleanField(required=False)
     approval_status = forms.ChoiceField(choices=Member.APPROVAL_STATUS)
 
     def __init__(self, *args, **kwargs):
@@ -168,6 +188,19 @@ class MemberBaseForm(forms.Form):
         self.fields["marital_status"].initial = self.member.marital_status
         self.fields["demographics"].initial = self.member.demographics
         self.fields["approval_status"].initial = self.member.approval_status
+        for name in PROFILE_FIELDS:
+            self.fields[name].initial = getattr(self.member, name)
+
+    def clean_date_of_birth(self):
+        """Reject an optional birth date later than today."""
+        date_of_birth = self.cleaned_data["date_of_birth"]
+        if date_of_birth and date_of_birth > timezone.localdate():
+            raise forms.ValidationError("Date of birth cannot be in the future.")
+        return date_of_birth
+
+    def profile_data(self):
+        """Return only the optional details managed by the profile editor."""
+        return {name: self.cleaned_data[name] for name in PROFILE_FIELDS}
 
     def clean_username(self):
         """Require a username unique outside the member currently being edited."""
@@ -257,7 +290,7 @@ class MemberCreateForm(MemberBaseForm):
     def save(self):
         """Delegate linked-record creation to the transactional member service."""
 
-        return create_member(self.cleaned_data)
+        return create_member(self.cleaned_data, profile=self.profile_data())
 
 
 class MemberEditForm(MemberBaseForm):
@@ -276,4 +309,4 @@ class MemberEditForm(MemberBaseForm):
     def save(self):
         """Delegate linked-record updates to the transactional member service."""
 
-        return update_member(self.member, self.cleaned_data)
+        return update_member(self.member, self.cleaned_data, profile=self.profile_data())

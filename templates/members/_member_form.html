@@ -44,6 +44,7 @@
             <div><label for="{{ form.email.id_for_label }}">Email <span class="member-optional">Optional</span></label>{{ form.email }}{{ form.email.errors }}</div>
             <div><label for="{{ form.gender.id_for_label }}">Gender <span class="member-optional">Optional</span></label>{{ form.gender }}{{ form.gender.errors }}</div>
             <div><label for="{{ form.marital_status.id_for_label }}">Marital Status <span class="member-optional">Optional</span></label>{{ form.marital_status }}{{ form.marital_status.errors }}</div>
+            {% include "partials/form_field.html" with field=form.date_of_birth label="Date of birth" label_sw="Tarehe ya kuzaliwa" %}
         </div>
     </section>
 
@@ -77,6 +78,8 @@
             <div><label for="{{ form.church.id_for_label }}">Church</label>{{ form.church }}{{ form.church.errors }}</div>
             <div><label for="{{ form.jumuiya.id_for_label }}">Jumuiya <span class="member-optional">Optional</span></label>{{ form.jumuiya }}{{ form.jumuiya.errors }}</div>
             <div><label for="{{ form.bahasha_number.id_for_label }}">Bahasha Number</label>{{ form.bahasha_number }}{{ form.bahasha_number.errors }}</div>
+            {% include "partials/form_field.html" with field=form.is_baptized label="Baptized" label_sw="Ubatizo" %}
+            {% include "partials/form_field.html" with field=form.is_confirmed label="Confirmed" label_sw="Kipaimara" %}
             <div class="member-groups-field">
                 <label for="{{ form.church_groups.id_for_label }}">Church Groups <span class="member-optional">Optional</span></label>
                 {{ form.church_groups }}
@@ -84,6 +87,26 @@
                 <small>Select all ministries or service groups this member belongs to. <a href="{% url 'web_church_groups' %}">Manage groups</a></small>
             </div>
             <div class="member-demographics-field"><label for="{{ form.demographics.id_for_label }}">Demographics <span class="member-optional">Optional</span></label>{{ form.demographics }}{{ form.demographics.errors }}</div>
+        </div>
+    </section>
+
+    <section class="card member-form-section">
+        {% include "partials/form_section_header.html" with icon="map-pin" title="Residence" subtitle="Mahali unapoishi · Optional" %}
+        <div class="form-grid member-form-grid">
+            {% include "partials/form_field.html" with field=form.residence_area label="Area" label_sw="Eneo" %}
+            {% include "partials/form_field.html" with field=form.residence_neighborhood label="Neighborhood" label_sw="Mtaa" %}
+            {% include "partials/form_field.html" with field=form.residence_directions label="Directions" label_sw="Maelekezo ya kufika" wide=True %}
+        </div>
+        <details class="member-address-extra"{% if form.residence_street.value or form.residence_house_number.value or form.residence_street.errors or form.residence_house_number.errors %} open{% endif %}>
+            <summary>Street and house number <span class="field-translation">Barabara na namba ya nyumba</span></summary>
+            <div class="form-grid member-form-grid">
+                {% include "partials/form_field.html" with field=form.residence_street label="Street" label_sw="Barabara" %}
+                {% include "partials/form_field.html" with field=form.residence_house_number label="House number" label_sw="Namba ya nyumba" %}
+            </div>
+        </details>
+        <div class="member-checkbox-field">
+            {{ form.participates_online_only }}
+            <label for="{{ form.participates_online_only.id_for_label }}">Participates online only <span class="field-translation">Anashiriki mtandaoni tu</span></label>
         </div>
     </section>
 

@@ -11,6 +11,7 @@ from churches.models import Church
 from jumuiya.models import Jumuiya
 from users.models import User
 from users.phone_numbers import normalize_phone_number, split_phone_number
+from web.access import workspace_church_id
 
 from .models import Member
 from .services import create_member
@@ -118,13 +119,18 @@ def _church_for_row(row, request_user):
     """Resolve the row's church without allowing cross-church assignment."""
 
     church_code = row.get("church_code", "").strip()
-    if request_user.church_id and not request_user.is_superuser:
-        church = request_user.church
+    church_id = workspace_church_id(request_user)
+    if church_id:
+        church = Church.objects.filter(pk=church_id, is_active=True).first()
+        if not church:
+            raise ValidationError("An active church is required for member imports.")
         if church_code and church_code.casefold() != church.church_code.casefold():
             raise ValidationError(
                 f"church_code must be {church.church_code} for your account."
             )
         return church
+    if not request_user.is_superuser:
+        raise ValidationError("An assigned church is required for member imports.")
     if not church_code:
         raise ValidationError("church_code is required for system-wide imports.")
     try:

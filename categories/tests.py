@@ -83,7 +83,7 @@ class ContributionCategoryWebTests(TestCase):
         self.assertTrue(category.allows_member_payment)
         self.assertTrue(category.allows_catch_up)
 
-    def test_category_form_cannot_assign_another_church(self):
+    def test_category_form_ignores_submitted_church_override(self):
         form = ContributionCategoryForm(
             {
                 "church": self.other_church.id,
@@ -101,8 +101,9 @@ class ContributionCategoryWebTests(TestCase):
             request_user=self.admin,
         )
 
-        self.assertFalse(form.is_valid())
-        self.assertIn("church", form.errors)
+        self.assertTrue(form.fields["church"].disabled)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.save().church, self.church)
 
     def test_amount_limits_must_be_consistent(self):
         form = ContributionCategoryForm(

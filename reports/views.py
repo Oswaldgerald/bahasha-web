@@ -11,14 +11,17 @@ from contribution_weeks.querysets import current_week_first
 from contributions.models import Contribution
 from financial_years.models import FinancialYear
 from members.models import Member
-from web.access import report_access_required, scope_queryset_to_church
+from web.access import report_access_required, scope_queryset_to_church, workspace_church_id
 
 
 @report_access_required
 def contribution_summary_report(request):
     """Aggregate targets, contributions, balances, and completion by category."""
 
-    church_id = request.GET.get("church")
+    workspace_id = workspace_church_id(request.user)
+    church_id = str(workspace_id) if workspace_id else None
+    if request.user.is_superuser and not workspace_id:
+        church_id = request.GET.get("church")
     financial_year_id = request.GET.get("financial_year")
     category_id = request.GET.get("category")
 

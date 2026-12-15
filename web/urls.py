@@ -215,6 +215,7 @@ urlpatterns = [
         name="web_user_deactivate",
     ),
     path("churches/", church_views.church_list, name="web_churches"),
+    path("churches/workspace/", church_views.church_workspace_update, name="web_church_workspace_update"),
     path("churches/create/", church_views.church_create, name="web_church_create"),
     path(
         "churches/<int:church_id>/edit/",

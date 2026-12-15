@@ -3,6 +3,8 @@ from functools import wraps
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 
+from churches.models import Church
+
 
 CHURCH_ADMIN_ROLES = {"ADMIN", "MAIN_PASTOR"}
 MEMBER_MANAGEMENT_ROLES = CHURCH_ADMIN_ROLES | {
@@ -64,12 +66,61 @@ audit_access_required = role_required(*AUDIT_ACCESS_ROLES)
 staff_dashboard_required = role_required(*STAFF_DASHBOARD_ROLES)
 
 
-def scope_queryset_to_church(queryset, user, church_field="church"):
-    """Apply a reusable church filter while leaving superusers unrestricted."""
+def workspace_church_id(user):
+    """Return the configured workspace or the church assigned to staff."""
 
     if user.is_superuser:
+        return getattr(user, "workspace_church_id", None)
+    return user.church_id
+
+
+def scope_queryset_to_church(queryset, user, church_field="church"):
+    """Filter to the workspace, retaining a superuser's all-church mode."""
+
+    church_id = workspace_church_id(user)
+    if user.is_superuser and not church_id:
         return queryset
-    if not user.church_id:
+    if not church_id:
         return queryset.none()
     lookup = "pk" if church_field == "pk" else f"{church_field}_id"
-    return queryset.filter(**{lookup: user.church_id})
+    return queryset.filter(**{lookup: church_id})
+
+
+def inherit_church_field(form, user):
+    """Lock a church form field to the workspace at display and validation."""
+
+    if not user:
+        return
+    field = form.fields["church"]
+    church_id = workspace_church_id(user)
+    if not church_id and user.is_superuser:
+        return
+    field.queryset = field.queryset.filter(pk=church_id)
+    field.disabled = True
+    field.empty_label = None if church_id else "No church assigned"
+    form.initial["church"] = church_id
+    field.widget.attrs["data-native-select"] = "true"
+
+
+class ChurchWorkspaceMiddleware:
+    """Resolve a superuser's active church from their browser session."""
+
+    session_key = "workspace_church_id"
+
+    def __init__(self, get_response):
+        """Store the next middleware or view handler."""
+        self.get_response = get_response
+
+    def __call__(self, request):
+        """Attach the selected active church without changing account ownership."""
+        if request.path_info.startswith("/web/") and request.session.get(self.session_key):
+            if request.user.is_authenticated and request.user.is_superuser:
+                church = Church.objects.filter(
+                    pk=request.session[self.session_key], is_active=True
+                ).first()
+                if church:
+                    request.user.workspace_church_id = church.pk
+                    request.workspace_church = church
+                else:
+                    request.session.pop(self.session_key, None)
+        return self.get_response(request)

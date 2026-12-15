@@ -3,6 +3,7 @@ from django.core.exceptions import ValidationError
 from django.utils.text import slugify
 
 from churches.models import Church
+from web.access import inherit_church_field
 
 from .models import ContributionCategory
 
@@ -49,29 +50,9 @@ class ContributionCategoryForm(forms.ModelForm):
         """Scope the church field and apply reusable form-control styling."""
 
         super().__init__(*args, **kwargs)
-        self.request_user = request_user
-        churches = Church.objects.filter(is_active=True).order_by("church_name")
-        if request_user and not request_user.is_superuser:
-            if request_user.church_id:
-                churches = churches.filter(id=request_user.church_id)
-                self.fields["church"].initial = request_user.church_id
-            else:
-                churches = churches.none()
-        self.fields["church"].queryset = churches
+        self.fields["church"].queryset = Church.objects.filter(is_active=True).order_by("church_name")
+        inherit_church_field(self, request_user)
         self.fields["key"].required = False
-
-    def clean_church(self):
-        """Prevent non-superusers from assigning categories to another church."""
-
-        church = self.cleaned_data["church"]
-        if (
-            self.request_user
-            and self.request_user.church_id
-            and not self.request_user.is_superuser
-            and church.id != self.request_user.church_id
-        ):
-            raise ValidationError("You can manage categories only for your church.")
-        return church
 
     def clean_key(self):
         """Normalize and enforce a unique category key within the church."""

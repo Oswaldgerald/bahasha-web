@@ -53,6 +53,12 @@ Useful routes:
 - `/api/v1/docs` - interactive API documentation in development
 - `/api/v1/openapi.json` - OpenAPI schema
 
+Use **Configuration > Church Settings** to manage church details. Church staff
+inherit the church assigned to their account. System administrators can select a
+working church for their browser session, or choose **All churches** to return to
+system-wide management. With a working church, forms inherit it and operational
+lists and reports are scoped to it.
+
 The versioned, member-scoped mobile API is implemented with Django Ninja. It uses
 short-lived opaque access tokens, rotating refresh tokens stored only as hashes,
 public UUIDs, church and member ownership enforcement, and explicit request IDs.

@@ -32,6 +32,15 @@ class Church(models.Model):
 class ChurchGroup(models.Model):
     """Configurable ministry or service group belonging to one church."""
 
+    class Kind(models.TextChoices):
+        """Group types used in the directory and membership picker."""
+
+        CHOIR = "CHOIR", "Choir / Kwaya"
+        FELLOWSHIP = "FELLOWSHIP", "Fellowship / Umoja"
+        MINISTRY = "MINISTRY", "Ministry / Huduma"
+        SERVICE_TEAM = "SERVICE_TEAM", "Service Team / Timu ya huduma"
+        OTHER = "OTHER", "Other / Nyingine"
+
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     church = models.ForeignKey(
         Church,
@@ -39,6 +48,7 @@ class ChurchGroup(models.Model):
         related_name="church_groups",
     )
     name = models.CharField(max_length=120)
+    kind = models.CharField(max_length=16, choices=Kind.choices, default=Kind.OTHER)
     description = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)

@@ -178,14 +178,13 @@ def member_jumuiya_options(request):
     """Return Jumuiya options for the selected authorized church."""
 
     church_id = request.GET.get("church_id")
-    if not church_id or not church_id.isdigit():
+    if not church_id or not church_id.isascii() or not church_id.isdecimal() or len(church_id) >= 19:
         return JsonResponse({"options": [], "groups": []})
 
     jumuiya = Jumuiya.objects.filter(church_id=church_id, is_active=True)
     church_groups = ChurchGroup.objects.filter(church_id=church_id, is_active=True)
-    if request.user.church_id and not request.user.is_superuser:
-        jumuiya = jumuiya.filter(church_id=request.user.church_id)
-        church_groups = church_groups.filter(church_id=request.user.church_id)
+    jumuiya = scope_queryset_to_church(jumuiya, request.user)
+    church_groups = scope_queryset_to_church(church_groups, request.user)
 
     return JsonResponse(
         {
@@ -194,8 +193,8 @@ def member_jumuiya_options(request):
                 for item in jumuiya.order_by("name")
             ],
             "groups": [
-                {"value": group.id, "label": group.name}
-                for group in church_groups.order_by("name")
+                {"value": group.id, "label": f"{group.get_kind_display()} - {group.name}"}
+                for group in church_groups.order_by("kind", "name", "pk")
             ],
         }
     )

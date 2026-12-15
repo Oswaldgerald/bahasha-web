@@ -173,6 +173,10 @@ class MemberFormTests(TestCase):
         self.assertQuerySetEqual(form.fields["church"].queryset, [self.church])
         self.assertQuerySetEqual(form.fields["jumuiya"].queryset, [self.jumuiya])
         self.assertQuerySetEqual(form.fields["church_groups"].queryset, [self.choir])
+        self.assertEqual(
+            form.fields["phone_country_code"].choices[0],
+            ("255", "Tanzania (+255)"),
+        )
 
     def test_profile_details_persist_on_create_and_edit(self):
         data = self.form_data(
@@ -202,10 +206,22 @@ class MemberFormTests(TestCase):
         form = MemberCreateForm(self.form_data(date_of_birth="2999-01-01"), request_user=self.admin)
         self.assertFalse(form.is_valid())
         self.assertIn("date_of_birth", form.errors)
-        self.assertEqual(
-            form.fields["phone_country_code"].choices[0],
-            ("255", "Tanzania (+255)"),
-        )
+
+    def test_edit_preserves_existing_inactive_group_but_rejects_new_inactive_group(self):
+        create = MemberCreateForm(self.form_data(), request_user=self.admin)
+        self.assertTrue(create.is_valid(), create.errors)
+        member = create.save()
+        self.choir.is_active = False
+        self.choir.save()
+        unavailable = ChurchGroup.objects.create(church=self.church, name="Retired team", is_active=False)
+        data = self.form_data(is_active="on")
+        edit = MemberEditForm(data, member=member, request_user=self.admin)
+        self.assertTrue(edit.is_valid(), edit.errors)
+        self.assertQuerySetEqual(edit.save().church_groups.all(), [self.choir])
+        data["church_groups"].append(str(unavailable.pk))
+        edit = MemberEditForm(data, member=member, request_user=self.admin)
+        self.assertFalse(edit.is_valid())
+        self.assertIn("church_groups", edit.errors)
 
     def test_create_form_rejects_cross_church_jumuiya(self):
         form = MemberCreateForm(
@@ -332,7 +348,7 @@ class MemberViewTests(TestCase):
             own_response.json(),
             {
                 "options": [{"value": self.jumuiya.id, "label": self.jumuiya.name}],
-                "groups": [{"value": self.group.id, "label": self.group.name}],
+                "groups": [{"value": self.group.id, "label": f"Other / Nyingine - {self.group.name}"}],
             },
         )
         self.assertEqual(other_response.json(), {"options": [], "groups": []})

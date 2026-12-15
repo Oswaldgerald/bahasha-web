@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.shortcuts import render
 
@@ -90,12 +90,27 @@ def church_group_list(request):
     """Display searchable church groups restricted to the current church."""
 
     groups = church_group_queryset_for_user(request.user).order_by(
-        "church__church_name", "name"
+        "church__church_name", "kind", "name", "pk"
     )
+    search = request.GET.get("q", "").strip()[:120]
+    kind = request.GET.get("kind", "")
+    status = request.GET.get("status", "")
+    if search:
+        groups = groups.filter(Q(name__icontains=search) | Q(description__icontains=search))
+    if kind in ChurchGroup.Kind.values:
+        groups = groups.filter(kind=kind)
+    if status in {"active", "inactive"}:
+        groups = groups.filter(is_active=status == "active")
     return render(
         request,
         "churches/group_list.html",
-        {"church_groups": paginate_queryset(request, groups)},
+        {
+            "church_groups": paginate_queryset(request, groups),
+            "group_kinds": ChurchGroup.Kind.choices,
+            "search": search,
+            "selected_kind": kind,
+            "selected_status": status,
+        },
     )
 
 

@@ -8,7 +8,7 @@ class ChurchGroupForm(forms.ModelForm):
 
     class Meta:
         model = ChurchGroup
-        fields = ["church", "name", "description", "is_active"]
+        fields = ["church", "name", "kind", "description", "is_active"]
         widgets = {"description": forms.Textarea(attrs={"rows": 3})}
 
     def __init__(self, *args, **kwargs):
@@ -18,10 +18,14 @@ class ChurchGroupForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
 
         churches = Church.objects.filter(is_active=True)
+        if self.instance.pk:
+            churches = Church.objects.filter(pk=self.instance.church_id)
+            self.fields["church"].disabled = True
         if request_user and not request_user.is_superuser:
             if request_user.church_id:
                 churches = churches.filter(id=request_user.church_id)
-                self.fields["church"].initial = request_user.church_id
+                if not self.instance.pk:
+                    self.fields["church"].initial = request_user.church_id
             else:
                 churches = churches.none()
         self.fields["church"].queryset = churches

@@ -81,7 +81,7 @@
             <span>Church Groups</span>
             <div>
                 {% for group in member.church_groups.all %}
-                    <span class="member-group-chip">{{ group.name }}</span>
+                    <span class="member-group-chip">{{ group.name }}{% if not group.is_active %} (inactive){% endif %}</span>
                 {% empty %}
                     <span class="member-no-groups">No groups assigned</span>
                 {% endfor %}

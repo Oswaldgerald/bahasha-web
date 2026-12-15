@@ -39,7 +39,7 @@ class ChurchAdmin(RowDeleteActionMixin, admin.ModelAdmin):
 class ChurchGroupAdmin(RowDeleteActionMixin, admin.ModelAdmin):
     """Configure church-group administration and ownership filters."""
 
-    list_display = ("name", "church", "is_active", "created_at")
-    list_filter = ("church", "is_active")
+    list_display = ("name", "kind", "church", "is_active", "created_at")
+    list_filter = ("church", "kind", "is_active")
     search_fields = ("name", "church__church_name")
     readonly_fields = ("created_at", "updated_at")

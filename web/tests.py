@@ -369,6 +369,45 @@ class WebAccessControlTests(TestCase):
         self.assertRedirects(self.client.post(workspace_url, {"church": ""}), settings_url)
         self.assertEqual(self.client.get(reverse("web_financial_years")).context["financial_years"].paginator.count, 2)
 
+    def test_only_active_church_is_inherited_on_all_operational_create_forms(self):
+        admin = self.create_user("ADMIN", 11)
+        admin.is_superuser = True
+        admin.church = None
+        admin.save()
+        inactive_church = Church.objects.create(
+            church_code="ACCESS-005", church_name="Inactive Church", is_active=False,
+        )
+        self.client.force_login(admin)
+        session = self.client.session
+        session["workspace_church_id"] = inactive_church.pk
+        session.save()
+        routes = (
+            "web_member_create", "web_user_create", "web_jumuiya_create",
+            "web_church_group_create", "web_financial_year_create",
+            "web_contribution_week_create", "web_contribution_week_generate",
+            "web_category_create", "web_annual_target_create", "web_contribution_create",
+            "web_excel_upload_create", "web_notification_create",
+        )
+        for route in routes:
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertEqual(response.status_code, 200)
+                field = response.context["form"]["church"]
+                self.assertTrue(field.field.disabled)
+                self.assertEqual(str(field.value()), str(self.church.pk))
+        self.assertNotIn("workspace_church_id", self.client.session)
+        self.assertNotContains(self.client.get(reverse("web_churches")), "Apply Church")
+        response = self.client.post(reverse("web_financial_year_create"), {
+            "year": 2027, "start_date": "2027-01-01", "end_date": "2027-12-31",
+        })
+        self.assertRedirects(response, reverse("web_financial_years"))
+        self.assertEqual(FinancialYear.objects.get(year=2027).church, self.church)
+
+        inactive_church.is_active = True
+        inactive_church.save()
+        response = self.client.get(reverse("web_member_create"))
+        self.assertFalse(response.context["form"].fields["church"].disabled)
+
     def test_financial_pages_and_filters_are_scoped_to_the_users_church(self):
         admin = self.create_user("ADMIN", 5)
         other_church = Church.objects.create(

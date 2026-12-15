@@ -47,7 +47,10 @@ def church_workspace_update(request):
             messages.success(request, f"Working church set to {church.church_name}.")
         else:
             request.session.pop(ChurchWorkspaceMiddleware.session_key, None)
-            messages.success(request, "Switched to all churches.")
+            if getattr(request, "single_church_workspace", False):
+                messages.success(request, f"Working church: {request.workspace_church.church_name}.")
+            else:
+                messages.success(request, "Switched to all churches.")
     else:
         messages.error(request, "Select an active church or choose all churches.")
     return redirect("web_churches")

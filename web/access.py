@@ -103,7 +103,7 @@ def inherit_church_field(form, user):
 
 
 class ChurchWorkspaceMiddleware:
-    """Resolve a superuser's active church from their browser session."""
+    """Resolve a superuser's session workspace or the only active church."""
 
     session_key = "workspace_church_id"
 
@@ -112,15 +112,22 @@ class ChurchWorkspaceMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        """Attach the selected active church without changing account ownership."""
-        if request.path_info.startswith("/web/") and request.session.get(self.session_key):
-            if request.user.is_authenticated and request.user.is_superuser:
-                church = Church.objects.filter(
-                    pk=request.session[self.session_key], is_active=True
-                ).first()
-                if church:
-                    request.user.workspace_church_id = church.pk
-                    request.workspace_church = church
-                else:
-                    request.session.pop(self.session_key, None)
+        """Attach the working church without changing account ownership."""
+        if request.path_info.startswith("/web/") and request.user.is_authenticated and request.user.is_superuser:
+            active_churches = Church.objects.filter(is_active=True)
+            first_churches = list(active_churches.order_by("pk")[:2])
+            request.single_church_workspace = len(first_churches) == 1
+            selected_id = request.session.get(self.session_key)
+            if request.single_church_workspace:
+                church = first_churches[0]
+            elif selected_id and first_churches:
+                church = active_churches.filter(pk=selected_id).first()
+            else:
+                church = None
+
+            if selected_id and (not church or church.pk != selected_id):
+                request.session.pop(self.session_key, None)
+            if church:
+                request.user.workspace_church_id = church.pk
+                request.workspace_church = church
         return self.get_response(request)

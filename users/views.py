@@ -15,15 +15,15 @@ from users.forms import ProfileUpdateForm, UserCreateForm, UserForm
 from users.models import User
 from users.profile_pictures import profile_picture_response
 from web.pagination import paginate_queryset
-from web.access import church_admin_required, scope_queryset_to_church
+from web.access import STAFF_DASHBOARD_ROLES, church_admin_required, scope_queryset_to_church
 
 
 def authenticated_home(user):
     """Choose the correct landing page for an authenticated account role."""
 
-    if user.role == "MEMBER" and not user.is_superuser:
-        return "web_profile"
-    return "web_dashboard"
+    if user.is_superuser or user.system_roles & STAFF_DASHBOARD_ROLES:
+        return "web_dashboard"
+    return "web_profile"
 
 
 def login_view(request):
@@ -84,8 +84,8 @@ def user_list(request):
     summary = users.aggregate(
         total=models.Count("id"),
         active=models.Count("id", filter=models.Q(is_active=True)),
-        administrators=models.Count("id", filter=models.Q(role="ADMIN")),
-        members=models.Count("id", filter=models.Q(role="MEMBER")),
+        administrators=models.Count("id", filter=User.with_system_role("ADMIN")),
+        members=models.Count("id", filter=User.with_system_role("MEMBER")),
     )
 
     query = request.GET.get("q", "").strip()
@@ -99,7 +99,7 @@ def user_list(request):
             | models.Q(email__icontains=query)
         )
     if role in dict(User.ROLE_CHOICES):
-        users = users.filter(role=role)
+        users = users.filter(User.with_system_role(role))
     if account_status == "active":
         users = users.filter(is_active=True)
     elif account_status == "inactive":
@@ -127,6 +127,8 @@ def user_queryset_for_user(user):
     """Return accounts visible to a superuser or church administrator."""
 
     users = User.objects.select_related("church").order_by("full_name")
+    if not user.is_superuser:
+        users = users.filter(is_superuser=False, is_staff=False)
     return scope_queryset_to_church(users, user)
 
 

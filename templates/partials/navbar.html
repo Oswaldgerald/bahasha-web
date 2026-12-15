@@ -31,7 +31,7 @@
         >
             <span class="account-trigger-identity">
                 <strong>{{ request.user.full_name|default:request.user.username }}</strong>
-                <small>{{ request.user.get_role_display }}</small>
+                <small>{{ request.user.get_role_display }}{% if request.user.system_role_labels|length > 1 %} +{{ request.user.system_role_labels|length|add:"-1" }}{% endif %}</small>
             </span>
             <span class="user-avatar" aria-hidden="true">
                 {% if request.user.profile_picture %}
@@ -54,7 +54,7 @@
                 </span>
                 <div class="account-identity">
                     <strong>{{ request.user.full_name|default:request.user.username }}</strong>
-                    <span>{{ request.user.get_role_display }}</span>
+                    <span class="account-role-labels">{{ request.user.system_role_labels|join:", " }}</span>
                 </div>
             </div>
 

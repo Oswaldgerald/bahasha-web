@@ -44,7 +44,7 @@
                     <td data-label="User"><span class="user-identity"><span class="user-initial" aria-hidden="true">{{ user.full_name|default:user.username|slice:":1"|upper }}</span><span><strong>{{ user.full_name|default:user.username }}</strong><small>@{{ user.username }}</small></span></span></td>
                     <td data-label="Contact"><span class="user-contact"><strong>{{ user.phone_number }}</strong><small>{{ user.email|default:"No email address" }}</small></span></td>
                     <td data-label="Church">{{ user.church.church_name|default:"Not assigned" }}</td>
-                    <td data-label="Role"><span class="user-role role-{{ user.role|lower }}">{{ user.get_role_display }}</span></td>
+                    <td data-label="Roles"><div class="user-role-list">{% for label in user.system_role_labels %}<span class="user-role">{{ label }}</span>{% endfor %}</div></td>
                     <td data-label="Status"><span class="user-account-state {% if user.is_active %}is-active{% else %}is-inactive{% endif %}"><span aria-hidden="true"></span>{% if user.is_active %}Active{% else %}Inactive{% endif %}</span></td>
                     <td data-label="Actions">
                         <div class="table-actions">

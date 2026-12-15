@@ -69,20 +69,20 @@ def current_page(request):
     title, icon = PAGE_METADATA.get(route_name, DEFAULT_PAGE)
     user = request.user
     is_superuser = user.is_authenticated and user.is_superuser
-    role = user.role if user.is_authenticated else None
+    roles = user.system_roles if user.is_authenticated else set()
     return {
         "current_page": {
             "title": title,
             "icon": icon,
         },
         "access": {
-            "dashboard": is_superuser or role in STAFF_DASHBOARD_ROLES,
-            "church_admin": is_superuser or role in CHURCH_ADMIN_ROLES,
-            "member_management": is_superuser or role in MEMBER_MANAGEMENT_ROLES,
-            "finance_management": is_superuser or role in FINANCE_MANAGEMENT_ROLES,
-            "reports": is_superuser or role in REPORT_ACCESS_ROLES,
-            "notifications": is_superuser or role in NOTIFICATION_MANAGEMENT_ROLES,
-            "audit": is_superuser or role in AUDIT_ACCESS_ROLES,
+            "dashboard": is_superuser or bool(roles & STAFF_DASHBOARD_ROLES),
+            "church_admin": is_superuser or bool(roles & CHURCH_ADMIN_ROLES),
+            "member_management": is_superuser or bool(roles & MEMBER_MANAGEMENT_ROLES),
+            "finance_management": is_superuser or bool(roles & FINANCE_MANAGEMENT_ROLES),
+            "reports": is_superuser or bool(roles & REPORT_ACCESS_ROLES),
+            "notifications": is_superuser or bool(roles & NOTIFICATION_MANAGEMENT_ROLES),
+            "audit": is_superuser or bool(roles & AUDIT_ACCESS_ROLES),
             "system_admin": is_superuser,
         },
     }

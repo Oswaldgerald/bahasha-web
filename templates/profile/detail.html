@@ -34,7 +34,7 @@
         </div>
 
         <h2>{{ request.user.full_name|default:request.user.username }}</h2>
-        <span class="profile-role">{{ request.user.get_role_display }}</span>
+        <span class="profile-role">{{ request.user.system_role_labels|join:", " }}</span>
 
         <dl class="profile-facts">
             <div>

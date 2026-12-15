@@ -145,7 +145,7 @@
                     </td>
                     <td data-label="Actions">
                         <div class="table-actions">
-                            {% if member.approval_status == "PENDING" %}
+                            {% if member.can_manage_account and member.approval_status == "PENDING" %}
                                 <form method="post" action="{% url 'web_member_approve' member.id %}" class="inline-form">
                                     {% csrf_token %}
                                     <button type="submit" class="member-action member-action-approve" title="Approve member">
@@ -164,9 +164,11 @@
                                 <a href="{% url 'web_member_detail' member.id %}" class="icon-action" title="View member" aria-label="View {{ member.user.full_name }}">
                                     <i data-lucide="eye" aria-hidden="true"></i>
                                 </a>
+                                {% if member.can_manage_account %}
                                 <a href="{% url 'web_member_edit' member.id %}" class="icon-action" title="Edit member" aria-label="Edit {{ member.user.full_name }}">
                                     <i data-lucide="square-pen" aria-hidden="true"></i>
                                 </a>
+                                {% endif %}
                             {% endif %}
                         </div>
                     </td>

@@ -29,7 +29,7 @@ def visible_notifications(principal):
     ).filter(
         Q(target_role__isnull=True)
         | Q(target_role="")
-        | Q(target_role=principal.user.role)
+        | Q(target_role__in=principal.user.system_roles)
     )
 
 

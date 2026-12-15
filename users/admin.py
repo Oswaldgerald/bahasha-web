@@ -16,7 +16,7 @@ class CustomUserAdmin(RowDeleteActionMixin, UserAdmin):
         "username",
         "full_name",
         "phone_number",
-        "role",
+        "assigned_roles",
         "church",
         "is_active",
         "is_staff",
@@ -44,6 +44,7 @@ class CustomUserAdmin(RowDeleteActionMixin, UserAdmin):
                 "full_name",
                 "phone_number",
                 "role",
+                "assigned_roles",
                 "church",
                 "profile_picture",
             )
@@ -63,9 +64,15 @@ class CustomUserAdmin(RowDeleteActionMixin, UserAdmin):
     )
 
     readonly_fields = (
+        "assigned_roles",
         "created_at",
         "updated_at",
     )
+
+    @admin.display(description="System roles")
+    def assigned_roles(self, obj):
+        """Display primary and additional roles together."""
+        return ", ".join(obj.system_role_labels)
 
     def has_delete_permission(self, request, obj=None):
         """Prevent administrators from deleting their own active account."""

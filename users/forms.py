@@ -41,9 +41,13 @@ class PhoneNumberFormMixin:
 
 
 class UserForm(PhoneNumberFormMixin, forms.ModelForm):
-    """Edit user identity, role, church, and account availability."""
+    """Edit user identity, roles, church, and account availability."""
 
     phone_country_code = country_code_field()
+    role = forms.MultipleChoiceField(
+        label="System roles", choices=User.ROLE_CHOICES,
+        widget=forms.SelectMultiple(attrs={"data-search-placeholder": "Search roles"}),
+    )
 
     def __init__(self, *args, **kwargs):
         """Initialize phone fields and limit church choices when appropriate."""
@@ -51,6 +55,7 @@ class UserForm(PhoneNumberFormMixin, forms.ModelForm):
         request_user = kwargs.pop("request_user", None)
         super().__init__(*args, **kwargs)
         self._set_phone_initial()
+        self.initial["role"] = list(self.instance.system_roles)
         churches = Church.objects.filter(is_active=True)
         if request_user and not request_user.is_superuser:
             if request_user.church_id:
@@ -59,6 +64,22 @@ class UserForm(PhoneNumberFormMixin, forms.ModelForm):
             else:
                 churches = churches.none()
         self.fields["church"].queryset = churches
+
+    def clean_role(self):
+        """Keep the primary role when retained and store the other selections."""
+        selected = set(self.cleaned_data["role"])
+        ordered = [code for code, _ in User.ROLE_CHOICES if code in selected]
+        primary = self.instance.role if self.instance.role in selected else ordered[0]
+        self.instance.additional_roles = [code for code in ordered if code != primary]
+        return primary
+
+    def clean_church(self):
+        """Keep a linked membership in the same church as its account."""
+        church = self.cleaned_data["church"]
+        member = getattr(self.instance, "member_profile", None) if self.instance.pk else None
+        if member and member.church_id != getattr(church, "pk", None):
+            raise forms.ValidationError("Change the church from the linked member profile.")
+        return church
 
     class Meta:
         model = User

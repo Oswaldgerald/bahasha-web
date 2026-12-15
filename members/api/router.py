@@ -175,7 +175,7 @@ def bootstrap(request):
     ).filter(
         Q(target_role__isnull=True)
         | Q(target_role="")
-        | Q(target_role=member.user.role)
+        | Q(target_role__in=member.user.system_roles)
     )
     read_ids = NotificationReceipt.objects.filter(
         user=member.user,

@@ -48,7 +48,7 @@ PAGE_METADATA = {
     "web_user_create": ("Add User", "users-round"),
     "web_user_edit": ("Edit User", "settings"),
     "web_user_reset_password": ("Reset Password", "key-round"),
-    "web_churches": ("Churches", "landmark"),
+    "web_churches": ("Church Settings", "landmark"),
     "web_church_create": ("Add Church", "landmark"),
     "web_church_edit": ("Edit Church", "landmark"),
     "web_audit_logs": ("Audit Logs", "scroll-text"),
@@ -71,6 +71,11 @@ def current_page(request):
     is_superuser = user.is_authenticated and user.is_superuser
     roles = user.system_roles if user.is_authenticated else set()
     return {
+        "workspace_church": (
+            getattr(request, "workspace_church", None) if is_superuser
+            else user.church if user.is_authenticated
+            else None
+        ),
         "current_page": {
             "title": title,
             "icon": icon,

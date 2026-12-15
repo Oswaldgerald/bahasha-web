@@ -328,6 +328,47 @@ class WebAccessControlTests(TestCase):
 
         self.assertEqual(response.status_code, 404)
 
+    def test_church_administrator_cannot_change_workspace(self):
+        admin = self.create_user("ADMIN", 9)
+        self.client.force_login(admin)
+        response = self.client.post(reverse("web_church_workspace_update"), {"church": self.church.pk})
+        self.assertEqual(response.status_code, 403)
+        self.assertNotIn("workspace_church_id", self.client.session)
+        response = self.client.get(reverse("web_member_create"))
+        self.assertTrue(response.context["form"].fields["church"].disabled)
+        self.assertContains(response, self.church.church_name)
+
+    def test_superuser_workspace_scopes_forms_lists_and_writes(self):
+        admin = self.create_user("ADMIN", 10)
+        admin.is_superuser = True
+        admin.save()
+        other = Church.objects.create(
+            church_code="ACCESS-004", church_name="Other Workspace Church"
+        )
+        FinancialYear.objects.create(
+            church=other, year=2026, start_date=date(2026, 1, 1),
+            end_date=date(2026, 12, 31),
+        )
+        self.client.force_login(admin)
+        settings_url = reverse("web_churches")
+        workspace_url = reverse("web_church_workspace_update")
+        self.assertEqual(self.client.get(workspace_url).status_code, 405)
+        self.assertRedirects(self.client.post(workspace_url, {"church": self.church.pk}), settings_url)
+        response = self.client.get(reverse("web_contribution_create"))
+        form = response.context["form"]
+        self.assertTrue(form.fields["church"].disabled)
+        self.assertEqual(form.initial["church"], self.church.pk)
+        self.assertFalse(form.fields["financial_year"].queryset.exists())
+        self.assertEqual(self.client.get(reverse("web_financial_years")).context["financial_years"].paginator.count, 0)
+        response = self.client.post(reverse("web_financial_year_create"), {
+            "church": other.pk, "year": 2027,
+            "start_date": "2027-01-01", "end_date": "2027-12-31",
+        })
+        self.assertRedirects(response, reverse("web_financial_years"))
+        self.assertEqual(FinancialYear.objects.get(year=2027).church, self.church)
+        self.assertRedirects(self.client.post(workspace_url, {"church": ""}), settings_url)
+        self.assertEqual(self.client.get(reverse("web_financial_years")).context["financial_years"].paginator.count, 2)
+
     def test_financial_pages_and_filters_are_scoped_to_the_users_church(self):
         admin = self.create_user("ADMIN", 5)
         other_church = Church.objects.create(

@@ -3,6 +3,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
 from churches.models import Church
+from web.access import inherit_church_field
 
 from .models import User
 from .phone_numbers import country_code_field, normalize_phone_number, split_phone_number
@@ -56,14 +57,10 @@ class UserForm(PhoneNumberFormMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self._set_phone_initial()
         self.initial["role"] = list(self.instance.system_roles)
-        churches = Church.objects.filter(is_active=True)
-        if request_user and not request_user.is_superuser:
-            if request_user.church_id:
-                churches = churches.filter(pk=request_user.church_id)
-                self.fields["church"].initial = request_user.church_id
-            else:
-                churches = churches.none()
-        self.fields["church"].queryset = churches
+        self.fields["church"].queryset = Church.objects.filter(is_active=True)
+        inherit_church_field(self, request_user)
+        if self.fields["church"].disabled:
+            self.fields["church"].required = True
 
     def clean_role(self):
         """Keep the primary role when retained and store the other selections."""

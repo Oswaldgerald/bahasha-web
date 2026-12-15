@@ -4,7 +4,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
     }
 
-    document.querySelectorAll("select:not([data-native-select])").forEach((select) => {
+    document.querySelectorAll("select:not([data-native-select]):not(:disabled)").forEach((select) => {
         if (select.dataset.enhanced === "true") {
             return;
         }

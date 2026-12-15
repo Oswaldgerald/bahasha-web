@@ -4,6 +4,7 @@ from categories.models import ContributionCategory
 from contribution_weeks.models import ContributionWeek
 from contribution_weeks.querysets import current_week_first
 from financial_years.models import FinancialYear
+from web.access import scope_queryset_to_church
 
 from .models import Contribution
 
@@ -57,11 +58,10 @@ class ContributionFilterForm(forms.Form):
             "name",
         )
 
-        if request_user and request_user.church_id and not request_user.is_superuser:
-            church_id = request_user.church_id
-            years = years.filter(church_id=church_id)
-            weeks = weeks.filter(church_id=church_id)
-            categories = categories.filter(church_id=church_id)
+        if request_user:
+            years = scope_queryset_to_church(years, request_user)
+            weeks = scope_queryset_to_church(weeks, request_user)
+            categories = scope_queryset_to_church(categories, request_user)
 
         financial_year_id = (
             self.data.get("financial_year") if self.is_bound else None

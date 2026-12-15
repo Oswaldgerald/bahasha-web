@@ -3,6 +3,7 @@ from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.shortcuts import render
+from django.views.decorators.http import require_POST
 
 from churches.models import Church, ChurchGroup
 from categories.services import create_default_categories
@@ -13,23 +14,43 @@ from web.access import (
     member_management_required,
     scope_queryset_to_church,
     superuser_required,
+    ChurchWorkspaceMiddleware,
 )
 
-from .forms import ChurchGroupForm
+from .forms import ChurchGroupForm, ChurchWorkspaceForm
 
 
 @church_admin_required
 def church_list(request):
     """Display the searchable, paginated church directory."""
 
-    churches = scope_queryset_to_church(
-        Church.objects.all().order_by("church_name"),
-        request.user,
-        church_field="pk",
-    )
+    churches = Church.objects.order_by("church_name", "pk")
+    if not request.user.is_superuser:
+        churches = churches.filter(pk=request.user.church_id)
     churches = paginate_queryset(request, churches)
 
-    return render(request, "churches/list.html", {"churches": churches})
+    return render(request, "churches/list.html", {
+        "churches": churches,
+        "workspace_form": ChurchWorkspaceForm(initial={"church": getattr(request, "workspace_church", None)}),
+    })
+
+
+@superuser_required
+@require_POST
+def church_workspace_update(request):
+    """Apply the selected church to this administrator's browser session."""
+    form = ChurchWorkspaceForm(request.POST)
+    if form.is_valid():
+        church = form.cleaned_data["church"]
+        if church:
+            request.session[ChurchWorkspaceMiddleware.session_key] = church.pk
+            messages.success(request, f"Working church set to {church.church_name}.")
+        else:
+            request.session.pop(ChurchWorkspaceMiddleware.session_key, None)
+            messages.success(request, "Switched to all churches.")
+    else:
+        messages.error(request, "Select an active church or choose all churches.")
+    return redirect("web_churches")
 
 
 @superuser_required
@@ -58,9 +79,9 @@ def church_create(request):
 def church_edit(request, church_id):
     """Update an existing church selected by its database identifier."""
 
-    churches = scope_queryset_to_church(
-        Church.objects.all(), request.user, church_field="pk"
-    )
+    churches = Church.objects.all()
+    if not request.user.is_superuser:
+        churches = churches.filter(pk=request.user.church_id)
     church = get_object_or_404(churches, id=church_id)
 
     if request.method == "POST":

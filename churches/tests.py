@@ -74,16 +74,18 @@ class ChurchGroupTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn("name", form.errors)
 
-    def test_group_form_cannot_assign_another_church(self):
+    def test_group_form_ignores_submitted_church_override(self):
         form = ChurchGroupForm(
             {
                 "church": self.other_church.id,
                 "name": "Youth",
+                "kind": ChurchGroup.Kind.MINISTRY,
                 "description": "",
                 "is_active": True,
             },
             request_user=self.admin,
         )
 
-        self.assertFalse(form.is_valid())
-        self.assertIn("church", form.errors)
+        self.assertTrue(form.fields["church"].disabled)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.save().church, self.church)

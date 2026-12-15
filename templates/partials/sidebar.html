@@ -29,10 +29,6 @@
                 <i data-lucide="chevron-down" aria-hidden="true"></i>
             </button>
             <div class="nav-group-items" id="nav-church">
-            {% if access.church_admin %}<a href="{% url 'web_churches' %}" data-label="Church Profile"{% if request.resolver_match.url_name == 'web_churches' %} class="active" aria-current="page"{% endif %}>
-                <i data-lucide="landmark" aria-hidden="true"></i>
-                <span class="nav-label">Church Profile</span>
-            </a>{% endif %}
             {% if access.member_management %}
             <a href="{% url 'web_jumuiya' %}" data-label="Jumuiya"{% if request.resolver_match.url_name == 'web_jumuiya' %} class="active" aria-current="page"{% endif %}>
                 <i data-lucide="users-round" aria-hidden="true"></i>
@@ -112,6 +108,19 @@
             <a href="{% url 'web_notifications' %}" data-label="Notifications"{% if request.resolver_match.url_name == 'web_notifications' %} class="active" aria-current="page"{% endif %}>
                 <i data-lucide="bell" aria-hidden="true"></i>
                 <span class="nav-label">Notifications</span>
+            </a>
+            </div>
+        </div>{% endif %}
+
+        {% if access.church_admin %}<div class="nav-group">
+            <button type="button" class="nav-group-toggle" data-action="toggle-nav-section" aria-controls="nav-configuration" aria-expanded="true">
+                <span>Configuration</span>
+                <i data-lucide="chevron-down" aria-hidden="true"></i>
+            </button>
+            <div class="nav-group-items" id="nav-configuration">
+            <a href="{% url 'web_churches' %}" data-label="Church Settings"{% if request.resolver_match.url_name == 'web_churches' or request.resolver_match.url_name == 'web_church_create' or request.resolver_match.url_name == 'web_church_edit' %} class="active" aria-current="page"{% endif %}>
+                <i data-lucide="landmark" aria-hidden="true"></i>
+                <span class="nav-label">Church Settings</span>
             </a>
             </div>
         </div>{% endif %}

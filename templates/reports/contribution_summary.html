@@ -24,8 +24,8 @@
         <div class="form-grid report-filter-grid report-filter-grid-three">
             <div>
                 <label for="report-church">Church <small>Kanisa</small></label>
-                <select id="report-church" name="church" data-searchable="true">
-                    <option value="">All Churches</option>
+                <select id="report-church" name="church"{% if not access.system_admin or workspace_church %} disabled data-native-select{% endif %}>
+                    {% if not workspace_church %}<option value="">{% if access.system_admin %}All Churches{% else %}No church assigned{% endif %}</option>{% endif %}
                     {% for church in churches %}<option value="{{ church.id }}"{% if selected_church == church.id|stringformat:"s" %} selected{% endif %}>{{ church.church_name }}</option>{% endfor %}
                 </select>
             </div>

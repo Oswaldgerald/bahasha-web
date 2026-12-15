@@ -15,7 +15,7 @@
             <i data-lucide="{{ current_page.icon }}"></i>
         </span>
         <span class="topbar-title-copy">
-            <small>Bahasha workspace</small>
+            <small>{{ workspace_church.church_name|default:"Bahasha workspace" }}</small>
             <strong>{{ current_page.title }}</strong>
         </span>
     </div>

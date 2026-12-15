@@ -4,8 +4,16 @@
 {% block content %}
 <div class="list-toolbar">
     <p>Manage registered churches and their unique church codes.</p>
-    <a href="{% url 'web_church_create' %}" class="btn-primary"><i data-lucide="landmark" aria-hidden="true"></i><span>Add Church</span></a>
+    {% if access.system_admin %}<a href="{% url 'web_church_create' %}" class="btn-primary"><i data-lucide="plus" aria-hidden="true"></i><span>Add Church</span></a>{% endif %}
 </div>
+
+{% if access.system_admin %}
+<form method="post" action="{% url 'web_church_workspace_update' %}" class="card standard-form">
+    {% csrf_token %}
+    {% include "partials/form_field.html" with field=workspace_form.church label="Working church" label_sw="Kanisa la kazi" %}
+    <div class="form-submit-row"><button type="submit" class="btn-primary"><i data-lucide="check" aria-hidden="true"></i> Apply Church</button></div>
+</form>
+{% endif %}
 
 <section class="card list-table-card" aria-label="Registered churches">
     <div class="table-scroll">

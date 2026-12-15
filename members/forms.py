@@ -12,6 +12,7 @@ from users.phone_numbers import (
     split_phone_number,
 )
 from users.profile_pictures import validate_profile_picture
+from web.access import inherit_church_field
 
 from .models import Member
 from .services import create_member, update_member
@@ -125,12 +126,15 @@ class MemberBaseForm(forms.Form):
         self.member = kwargs.pop("member", None)
         self.request_user = kwargs.pop("request_user", None)
         super().__init__(*args, **kwargs)
+        inherit_church_field(self, self.request_user)
         self._scope_relationship_fields()
         self._set_member_initial_values()
 
     def _selected_church_id(self):
         """Resolve the submitted or existing church used for field scoping."""
 
+        if self.fields["church"].disabled:
+            return self.initial["church"]
         church_id = self.data.get("church") if self.is_bound else None
         if church_id:
             value = str(church_id)
@@ -138,27 +142,12 @@ class MemberBaseForm(forms.Form):
                 return None
         if not church_id and self.member:
             church_id = self.member.church_id
-        if (
-            not church_id
-            and self.request_user
-            and self.request_user.church_id
-            and not self.request_user.is_superuser
-        ):
-            church_id = self.request_user.church_id
         return church_id
 
     def _scope_relationship_fields(self):
         """Restrict church, Jumuiya, and group choices to authorized records."""
 
-        church_queryset = Church.objects.filter(is_active=True)
-        if self.request_user and not self.request_user.is_superuser:
-            if self.request_user.church_id:
-                church_queryset = church_queryset.filter(id=self.request_user.church_id)
-                self.fields["church"].initial = self.request_user.church_id
-            else:
-                church_queryset = church_queryset.none()
-
-        self.fields["church"].queryset = church_queryset
+        church_queryset = self.fields["church"].queryset
         self.fields["church"].widget.attrs["data-member-church"] = "true"
         self.fields["jumuiya"].widget.attrs["data-member-jumuiya"] = "true"
         self.fields["church_groups"].widget.attrs["data-member-groups"] = "true"

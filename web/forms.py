@@ -11,6 +11,7 @@ from contributions.models import Contribution
 from excel_uploads.models import ExcelUpload
 from notifications.models import Notification
 from users.models import User
+from web.access import inherit_church_field, scope_queryset_to_church
 
 
 # Jumuiya Management Forms
@@ -151,7 +152,9 @@ class MemberAnnualTargetForm(forms.ModelForm):
             if member_id and member_id.isascii() and member_id.isdecimal() and len(member_id) < 19:
                 member = self.fields["member"].queryset.filter(pk=member_id).first()
                 if member:
-                    self.initial.update(member=member.pk, church=member.church_id)
+                    self.initial["member"] = member.pk
+                    if not self.fields["church"].disabled:
+                        self.initial["church"] = member.church_id
 
     def pledge_preview_periods(self):
         """Map each selectable financial year to its Sunday count."""
@@ -274,28 +277,7 @@ def scope_financial_form_fields(form, request_user):
             week_field.queryset.select_related("church", "financial_year")
         )
 
-    if not request_user or request_user.is_superuser:
-        return
-
-    if not request_user.church_id:
-        if "church" in form.fields:
-            form.fields["church"].queryset = Church.objects.none()
-        for field_name in {
-            "member",
-            "financial_year",
-            "contribution_week",
-            "category",
-            "selected_category",
-        }.intersection(form.fields):
-            field = form.fields[field_name]
-            if hasattr(field, "queryset"):
-                field.queryset = field.queryset.none()
-        return
-
-    church_id = request_user.church_id
-    if "church" in form.fields:
-        form.fields["church"].queryset = Church.objects.filter(id=church_id)
-        form.fields["church"].initial = church_id
+    scope_church_field(form, request_user)
 
     church_scoped_fields = {
         "member",
@@ -305,33 +287,22 @@ def scope_financial_form_fields(form, request_user):
         "selected_category",
     }
     for field_name in church_scoped_fields.intersection(form.fields):
-        field = form.fields[field_name]
-        if hasattr(field, "queryset"):
-            field.queryset = field.queryset.filter(church_id=church_id)
+        scope_related_field(form, field_name, request_user)
 
 
 def scope_church_field(form, request_user):
-    """Restrict a form's church field for non-superusers."""
+    """Apply the shared read-only workspace to forms that have a church."""
 
-    if "church" not in form.fields or not request_user or request_user.is_superuser:
-        return
-    if not request_user.church_id:
-        form.fields["church"].queryset = Church.objects.none()
-        return
-    form.fields["church"].queryset = Church.objects.filter(id=request_user.church_id)
-    form.fields["church"].initial = request_user.church_id
+    if "church" in form.fields:
+        inherit_church_field(form, request_user)
 
 
 def scope_related_field(form, field_name, request_user):
     """Restrict a related model field using its church ownership path."""
 
-    if field_name not in form.fields or not request_user or request_user.is_superuser:
-        return
-    field = form.fields[field_name]
-    if not request_user.church_id:
-        field.queryset = field.queryset.none()
-        return
-    field.queryset = field.queryset.filter(church_id=request_user.church_id)
+    if request_user and field_name in form.fields:
+        field = form.fields[field_name]
+        field.queryset = scope_queryset_to_church(field.queryset, request_user)
 
 
 # Church Management Form

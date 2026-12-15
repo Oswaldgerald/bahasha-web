@@ -1,6 +1,17 @@
 from django import forms
+from web.access import inherit_church_field
 
 from .models import Church, ChurchGroup
+
+
+class ChurchWorkspaceForm(forms.Form):
+    """Select an active church or restore the system-wide view."""
+
+    church = forms.ModelChoiceField(
+        queryset=Church.objects.filter(is_active=True),
+        required=False,
+        empty_label="All churches",
+    )
 
 
 class ChurchGroupForm(forms.ModelForm):
@@ -21,14 +32,8 @@ class ChurchGroupForm(forms.ModelForm):
         if self.instance.pk:
             churches = Church.objects.filter(pk=self.instance.church_id)
             self.fields["church"].disabled = True
-        if request_user and not request_user.is_superuser:
-            if request_user.church_id:
-                churches = churches.filter(id=request_user.church_id)
-                if not self.instance.pk:
-                    self.fields["church"].initial = request_user.church_id
-            else:
-                churches = churches.none()
         self.fields["church"].queryset = churches
+        inherit_church_field(self, request_user)
 
     def clean_name(self):
         """Enforce a case-insensitive group name unique within the church."""

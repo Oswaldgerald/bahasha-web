@@ -148,9 +148,25 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
     }
 
-    // Relationship choices are fetched again when church ownership changes so
-    // stale Jumuiya or group IDs cannot remain selected in the browser.
+    let requestVersion = 0;
+    const replaceOptions = (select, options) => {
+        if (!select) return;
+        if (select.choicesInstance) {
+            select.choicesInstance.clearChoices(true, true);
+            select.choicesInstance.setChoices(options, "value", "label");
+        } else {
+            select.replaceChildren(...options.map((option) => {
+                const element = new Option(option.label, option.value, option.selected, option.selected);
+                element.disabled = Boolean(option.disabled);
+                return element;
+            }));
+        }
+    };
+
     churchSelect.addEventListener("change", async () => {
+        const version = ++requestVersion;
+        replaceOptions(jumuiyaSelect, [{ value: "", label: "Select Jumuiya", selected: true }]);
+        replaceOptions(groupSelect, []);
         const endpoint = new URL(memberForm.dataset.jumuiyaUrl, window.location.origin);
         endpoint.searchParams.set("church_id", churchSelect.value);
 
@@ -163,50 +179,18 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             const data = await response.json();
+            if (version !== requestVersion) return;
             const options = [
                 { value: "", label: "Select Jumuiya", selected: true },
                 ...data.options,
             ];
 
-            if (jumuiyaSelect.choicesInstance) {
-                jumuiyaSelect.choicesInstance.clearChoices();
-                jumuiyaSelect.choicesInstance.setChoices(options, "value", "label", true);
-            } else {
-                jumuiyaSelect.replaceChildren(
-                    ...options.map((option) => new Option(option.label, option.value, option.selected, option.selected))
-                );
-            }
-
-            if (groupSelect?.choicesInstance) {
-                groupSelect.choicesInstance.clearChoices();
-                groupSelect.choicesInstance.setChoices(
-                    data.groups.length
-                        ? data.groups
-                        : [{ value: "", label: "No active groups", disabled: true }],
-                    "value",
-                    "label",
-                    true
-                );
-            } else if (groupSelect) {
-                groupSelect.replaceChildren(
-                    ...data.groups.map((group) => new Option(group.label, group.value))
-                );
-            }
+            replaceOptions(jumuiyaSelect, options);
+            replaceOptions(groupSelect, data.groups);
         } catch (error) {
-            jumuiyaSelect.choicesInstance?.clearChoices();
-            jumuiyaSelect.choicesInstance?.setChoices(
-                [{ value: "", label: "Unable to load Jumuiya", disabled: true }],
-                "value",
-                "label",
-                true
-            );
-            groupSelect?.choicesInstance?.clearChoices();
-            groupSelect?.choicesInstance?.setChoices(
-                [{ value: "", label: "Unable to load groups", disabled: true }],
-                "value",
-                "label",
-                true
-            );
+            if (version !== requestVersion) return;
+            replaceOptions(jumuiyaSelect, [{ value: "", label: "Unable to load Jumuiya", selected: true }]);
+            replaceOptions(groupSelect, [{ value: "", label: "Unable to load groups", disabled: true }]);
         }
     });
 });

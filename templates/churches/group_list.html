@@ -13,21 +13,39 @@
     </a>
 </div>
 
+<form method="get" class="church-group-filters" aria-label="Filter church groups">
+    <div class="form-field"><label for="group-search">Search groups</label><input id="group-search" name="q" type="search" value="{{ search }}"></div>
+    <div class="form-field"><label for="group-kind">Group type</label><select id="group-kind" name="kind">
+        <option value="">All types</option>
+        {% for value, label in group_kinds %}<option value="{{ value }}"{% if value == selected_kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></div>
+    <div class="form-field"><label for="group-status">Status</label><select id="group-status" name="status">
+        <option value="">All statuses</option>
+        <option value="active"{% if selected_status == "active" %} selected{% endif %}>Active</option>
+        <option value="inactive"{% if selected_status == "inactive" %} selected{% endif %}>Inactive</option>
+    </select></div>
+    <div class="church-group-filter-actions">
+        <button type="submit" class="btn-primary"><i data-lucide="list-filter" aria-hidden="true"></i> Filter</button>
+        <a href="{% url 'web_church_groups' %}" class="btn-secondary">Reset</a>
+    </div>
+</form>
+
 <section class="card list-table-card">
     <div class="table-scroll">
         <table class="data-table list-table responsive-table{% if not church_groups %} is-empty{% endif %}">
-            <thead><tr><th>Group</th><th>Church</th><th>Members</th><th>Status</th><th class="table-actions-heading">Actions</th></tr></thead>
+            <thead><tr><th>Group</th><th>Type</th><th>Church</th><th>Members</th><th>Status</th><th class="table-actions-heading">Actions</th></tr></thead>
             <tbody>
                 {% for group in church_groups %}
                 <tr>
                     <td data-label="Group" class="table-primary"><strong>{{ group.name }}</strong><small>{{ group.description|default:"No description"|truncatechars:80 }}</small></td>
+                    <td data-label="Type">{{ group.get_kind_display }}</td>
                     <td data-label="Church">{{ group.church.church_name }}</td>
                     <td data-label="Members">{{ group.member_count }}</td>
                     <td data-label="Status"><span class="status-badge {% if group.is_active %}is-success{% else %}is-neutral{% endif %}">{% if group.is_active %}Active{% else %}Inactive{% endif %}</span></td>
                     <td data-label="Actions"><div class="table-actions"><a href="{% url 'web_church_group_edit' group.id %}" class="icon-action" title="Edit group" aria-label="Edit {{ group.name }}"><i data-lucide="square-pen" aria-hidden="true"></i></a></div></td>
                 </tr>
                 {% empty %}
-                <tr><td colspan="5" class="table-empty"><i data-lucide="users-round" aria-hidden="true"></i><strong>No church groups yet</strong><span>Add groups such as Choir, ICT, Youth, or Women Ministry.</span></td></tr>
+                <tr><td colspan="6" class="table-empty"><i data-lucide="users-round" aria-hidden="true"></i><strong>{% if search or selected_kind or selected_status %}No matching church groups{% else %}No church groups yet{% endif %}</strong></td></tr>
                 {% endfor %}
             </tbody>
         </table>

@@ -15,6 +15,7 @@
             <div class="form-grid">
                 {% include "partials/form_field.html" with field=form.church label="Church" label_sw="Kanisa" %}
                 {% include "partials/form_field.html" with field=form.name label="Group Name" label_sw="Jina la kikundi" %}
+                {% include "partials/form_field.html" with field=form.kind label="Group Type" label_sw="Aina ya kikundi" %}
                 {% include "partials/form_field.html" with field=form.description label="Description" label_sw="Maelezo" wide=True %}
                 <div class="form-settings-grid">
                     {% include "partials/form_toggle.html" with field=form.is_active label="Active group" label_sw="Kikundi kinachotumika" description="Make this group available when managing members." wide=True %}

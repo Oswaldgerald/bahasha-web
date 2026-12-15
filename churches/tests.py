@@ -38,11 +38,33 @@ class ChurchGroupTests(TestCase):
         self.assertContains(response, self.group.name)
         self.assertNotContains(response, self.other_group.name)
 
+    def test_group_list_filters_by_search_type_and_status(self):
+        self.group.kind = ChurchGroup.Kind.CHOIR
+        self.group.save()
+        ChurchGroup.objects.create(
+            church=self.church, name="Retired Choir", kind=ChurchGroup.Kind.CHOIR,
+            is_active=False,
+        )
+        ChurchGroup.objects.create(church=self.church, name="Other Choir")
+        response = self.client.get(
+            reverse("web_church_groups"), {"q": "choir", "kind": "CHOIR", "status": "active"},
+        )
+        self.assertEqual(list(response.context["church_groups"]), [self.group])
+
+    def test_edit_cannot_move_group_to_another_church(self):
+        form = ChurchGroupForm(
+            {"church": self.other_church.pk, "name": "Choir", "kind": "CHOIR", "is_active": True},
+            instance=self.group, request_user=self.admin,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.save().church_id, self.church.pk)
+
     def test_group_form_rejects_case_insensitive_duplicate_name(self):
         form = ChurchGroupForm(
             {
                 "church": self.church.id,
                 "name": "choir",
+                "kind": "CHOIR",
                 "description": "Duplicate",
                 "is_active": True,
             },

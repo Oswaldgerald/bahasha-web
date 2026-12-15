@@ -81,10 +81,10 @@
             {% include "partials/form_field.html" with field=form.is_baptized label="Baptized" label_sw="Ubatizo" %}
             {% include "partials/form_field.html" with field=form.is_confirmed label="Confirmed" label_sw="Kipaimara" %}
             <div class="member-groups-field">
-                <label for="{{ form.church_groups.id_for_label }}">Church Groups <span class="member-optional">Optional</span></label>
+                <label for="{{ form.church_groups.id_for_label }}">Church Groups <span class="field-translation">Vikundi vya kanisa</span> <span class="member-optional">Optional</span></label>
                 {{ form.church_groups }}
                 {{ form.church_groups.errors }}
-                <small>Select all ministries or service groups this member belongs to. <a href="{% url 'web_church_groups' %}">Manage groups</a></small>
+                <small>Search by group name or type. <a href="{% url 'web_church_groups' %}">Manage groups</a></small>
             </div>
             <div class="member-demographics-field"><label for="{{ form.demographics.id_for_label }}">Demographics <span class="member-optional">Optional</span></label>{{ form.demographics }}{{ form.demographics.errors }}</div>
         </div>

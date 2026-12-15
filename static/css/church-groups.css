@@ -138,3 +138,16 @@
         grid-template-columns: 1fr 1fr;
     }
 }
+.church-group-filters {
+    align-items: end;
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+    margin-bottom: 16px;
+}
+
+.church-group-filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}

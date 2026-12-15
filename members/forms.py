@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib.auth.password_validation import validate_password
+from django.db.models import Q
 from django.utils import timezone
 
 from churches.models import Church, ChurchGroup
@@ -21,6 +22,15 @@ PROFILE_FIELDS = (
     "residence_neighborhood", "residence_street", "residence_house_number",
     "residence_directions", "participates_online_only",
 )
+
+
+class ChurchGroupChoiceField(forms.ModelMultipleChoiceField):
+    """Display group type and indicate existing inactive memberships."""
+
+    def label_from_instance(self, group):
+        """Include the type in the searchable label."""
+        suffix = "" if group.is_active else " (inactive)"
+        return f"{group.get_kind_display()} - {group.name}{suffix}"
 
 
 class MemberCsvUploadForm(forms.Form):
@@ -81,8 +91,8 @@ class MemberBaseForm(forms.Form):
         queryset=Jumuiya.objects.filter(is_active=True),
         required=False,
     )
-    church_groups = forms.ModelMultipleChoiceField(
-        queryset=ChurchGroup.objects.filter(is_active=True),
+    church_groups = ChurchGroupChoiceField(
+        queryset=ChurchGroup.objects.none(),
         required=False,
     )
     bahasha_number = forms.CharField(max_length=100)
@@ -122,6 +132,10 @@ class MemberBaseForm(forms.Form):
         """Resolve the submitted or existing church used for field scoping."""
 
         church_id = self.data.get("church") if self.is_bound else None
+        if church_id:
+            value = str(church_id)
+            if not value.isascii() or not value.isdecimal() or len(value) >= 19:
+                return None
         if not church_id and self.member:
             church_id = self.member.church_id
         if (
@@ -153,20 +167,20 @@ class MemberBaseForm(forms.Form):
         if church_id:
             self.fields["jumuiya"].queryset = Jumuiya.objects.filter(
                 church_id=church_id,
+                church_id__in=church_queryset.values("pk"),
                 is_active=True,
             )
-            self.fields["church_groups"].queryset = ChurchGroup.objects.filter(
-                church_id=church_id,
-                is_active=True,
-            )
-        elif not self.request_user or self.request_user.is_superuser:
+        elif not self.request_user:
             self.fields["jumuiya"].queryset = Jumuiya.objects.filter(is_active=True)
-            self.fields["church_groups"].queryset = ChurchGroup.objects.filter(
-                is_active=True
-            )
         else:
             self.fields["jumuiya"].queryset = Jumuiya.objects.none()
-            self.fields["church_groups"].queryset = ChurchGroup.objects.none()
+
+        allowed_groups = Q(is_active=True)
+        if self.member:
+            allowed_groups |= Q(pk__in=self.member.church_groups.values("pk"))
+        self.fields["church_groups"].queryset = ChurchGroup.objects.filter(
+            allowed_groups, church_id__in=church_queryset.values("pk")
+        ).filter(church_id=church_id).order_by("kind", "name", "pk")
 
     def _set_member_initial_values(self):
         """Populate edit-form values from the linked user and member records."""

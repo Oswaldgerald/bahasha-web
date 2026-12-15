@@ -513,6 +513,10 @@
     font-size: 15px;
 }
 
+.account-identity .account-role-labels {
+    white-space: normal;
+}
+
 .account-identity span {
     color: var(--color-text-muted);
     font-size: 13px;

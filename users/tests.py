@@ -9,7 +9,9 @@ from django.test import override_settings
 from django.urls import reverse
 
 from churches.models import Church
+from members.models import Member
 from users.models import User
+from users.tokens import active_member_for_user
 
 
 class SessionAuthenticationTests(TestCase):
@@ -300,7 +302,7 @@ class UserManagementTests(TestCase):
                 "phone_country_code": "255",
                 "phone_number": "700000113",
                 "church": self.church.id,
-                "role": "FINANCE_OFFICER",
+                "role": ["FINANCE_OFFICER", "AUDITOR"],
                 "is_active": "on",
                 "password1": "N4!vQ8@zL2#p",
                 "password2": "N4!vQ8@zL2#p",
@@ -311,6 +313,7 @@ class UserManagementTests(TestCase):
         created_user = User.objects.get(username="new-finance-user")
         self.assertTrue(created_user.check_password("N4!vQ8@zL2#p"))
         self.assertFalse(created_user.check_password("Password123"))
+        self.assertEqual(created_user.system_roles, {"FINANCE_OFFICER", "AUDITOR"})
 
     def test_user_creation_rejects_mismatched_passwords(self):
         response = self.client.post(
@@ -349,7 +352,7 @@ class UserManagementTests(TestCase):
                 "phone_country_code": "255",
                 "phone_number": "700000111",
                 "church": self.church.id,
-                "role": self.member.role,
+                "role": ["MEMBER", "FINANCE_OFFICER"],
                 "is_active": "on",
             },
         )
@@ -357,3 +360,39 @@ class UserManagementTests(TestCase):
         self.assertRedirects(response, reverse("web_users"))
         self.member.refresh_from_db()
         self.assertEqual(self.member.password, password_hash)
+        self.assertEqual(self.member.system_roles, {"MEMBER", "FINANCE_OFFICER"})
+        filtered = self.client.get(reverse("web_users"), {"role": "FINANCE_OFFICER"})
+        self.assertQuerySetEqual(filtered.context["users"], [self.member])
+
+    def test_additional_roles_grant_only_their_permissions(self):
+        self.member.additional_roles = ["FINANCE_OFFICER", "CONGREGATION_ELDER"]
+        self.member.save()
+        self.client.force_login(self.member)
+        self.assertEqual(self.client.get(reverse("web_contribution_create")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("web_members")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("web_users")).status_code, 403)
+        self.member.additional_roles = ["CONGREGATION_ELDER"]
+        self.member.save()
+        self.assertEqual(self.client.get(reverse("web_contribution_create")).status_code, 403)
+
+    def test_member_role_can_be_additional_for_mobile_access(self):
+        self.member.role = "FINANCE_OFFICER"
+        self.member.additional_roles = ["MEMBER"]
+        self.member.save()
+        profile = Member.objects.create(
+            user=self.member, church=self.church, bahasha_number="MULTI-ROLE",
+            approval_status="APPROVED",
+        )
+        self.assertEqual(active_member_for_user(self.member), profile)
+
+    def test_elder_cannot_modify_member_with_staff_permissions(self):
+        self.member.additional_roles = ["FINANCE_OFFICER"]
+        self.member.save()
+        profile = Member.objects.create(
+            user=self.member, church=self.church, bahasha_number="PROTECTED-ROLE",
+        )
+        self.admin.role = "CONGREGATION_ELDER"
+        self.admin.save()
+        self.assertEqual(self.client.get(reverse("web_member_detail", args=[profile.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("web_member_edit", args=[profile.pk])).status_code, 403)
+        self.assertEqual(self.client.post(reverse("web_member_reject", args=[profile.pk])).status_code, 403)

@@ -27,7 +27,13 @@ from .csv_io import (
 )
 from .forms import MemberCreateForm, MemberCsvUploadForm, MemberEditForm
 from web.pagination import paginate_queryset
-from web.access import FINANCE_MANAGEMENT_ROLES, member_management_required, scope_queryset_to_church
+from web.access import (
+    CHURCH_ADMIN_ROLES,
+    FINANCE_MANAGEMENT_ROLES,
+    STAFF_DASHBOARD_ROLES,
+    member_management_required,
+    scope_queryset_to_church,
+)
 
 
 MEMBER_CSV_ROLES = {"ADMIN", "MAIN_PASTOR"}
@@ -36,8 +42,28 @@ MEMBER_CSV_ROLES = {"ADMIN", "MAIN_PASTOR"}
 def require_member_csv_access(user):
     """Reject CSV operations for roles that cannot manage member records."""
 
-    if not user.is_superuser and user.role not in MEMBER_CSV_ROLES:
+    if not user.is_superuser and user.system_roles.isdisjoint(MEMBER_CSV_ROLES):
         raise PermissionDenied("You do not have permission to exchange member data.")
+
+
+def can_manage_member_account(user, account):
+    """Check whether the actor can change a linked membership account."""
+    return user.is_superuser or not (
+        account.is_superuser
+        or account.is_staff
+        or (
+            not account.system_roles.isdisjoint(STAFF_DASHBOARD_ROLES)
+            and user.system_roles.isdisjoint(CHURCH_ADMIN_ROLES)
+        )
+    )
+
+
+def manageable_member_for_user(user, member_id):
+    """Protect accounts with staff privileges from lower-role membership edits."""
+    member = get_object_or_404(member_queryset_for_user(user), id=member_id)
+    if not can_manage_member_account(user, member.user):
+        raise PermissionDenied("You do not have permission to change this member account.")
+    return member
 
 
 @member_management_required
@@ -84,6 +110,8 @@ def member_list(request):
         members = members.filter(is_active=False)
 
     page = paginate_queryset(request, members, per_page=25)
+    for member in page:
+        member.can_manage_account = can_manage_member_account(request.user, member.user)
 
     return render(
         request,
@@ -205,7 +233,7 @@ def member_jumuiya_options(request):
 def approve_member(request, member_id):
     """Approve a pending member and record the administrative action."""
 
-    member = get_object_or_404(member_queryset_for_user(request.user), id=member_id)
+    member = manageable_member_for_user(request.user, member_id)
     approve_member_record(member)
     create_audit_log(
         user=request.user,
@@ -227,7 +255,7 @@ def approve_member(request, member_id):
 def reject_member(request, member_id):
     """Reject a pending member and revoke mobile eligibility."""
 
-    member = get_object_or_404(member_queryset_for_user(request.user), id=member_id)
+    member = manageable_member_for_user(request.user, member_id)
     reject_member_record(member)
     create_audit_log(
         user=request.user,
@@ -279,7 +307,8 @@ def member_detail(request, member_id):
         "contribution_count": contribution_count,
         "total_contributed": total_contributed,
         "target_summary": target_summary,
-        "can_manage_targets": request.user.is_superuser or request.user.role in FINANCE_MANAGEMENT_ROLES,
+        "can_manage_account": can_manage_member_account(request.user, member.user),
+        "can_manage_targets": request.user.is_superuser or bool(request.user.system_roles & FINANCE_MANAGEMENT_ROLES),
     }
 
     return render(request, "members/member_detail.html", context)
@@ -327,7 +356,7 @@ def member_create(request):
 def member_edit(request, member_id):
     """Update a member and linked account while enforcing church ownership."""
 
-    member = get_object_or_404(member_queryset_for_user(request.user), id=member_id)
+    member = manageable_member_for_user(request.user, member_id)
 
     if request.method == "POST":
         form = MemberEditForm(

@@ -47,7 +47,7 @@ def active_member_for_user(user):
             "This account is inactive.",
             status=403,
         )
-    if user.role != "MEMBER" or user.is_superuser:
+    if "MEMBER" not in user.system_roles or user.is_superuser:
         raise ApiError(
             "FORBIDDEN",
             "This account cannot use the member application.",
@@ -61,6 +61,8 @@ def active_member_for_user(user):
             "A member profile is required.",
             status=403,
         ) from error
+    if user.church_id != member.church_id:
+        raise ApiError("FORBIDDEN", "The account and membership churches must match.", status=403)
     if not member.is_active or member.approval_status != "APPROVED":
         raise ApiError(
             "MEMBER_NOT_APPROVED",

@@ -36,10 +36,10 @@
         </div>
     </section>
     <section class="card user-form-section">
-        <div class="user-section-heading"><span><i data-lucide="shield-check" aria-hidden="true"></i></span><div><h2>Access &amp; Responsibility</h2><p>Church scope, role, and account availability</p></div></div>
+        <div class="user-section-heading"><span><i data-lucide="shield-check" aria-hidden="true"></i></span><div><h2>Access &amp; Responsibility</h2><p>Church scope, roles, and account availability</p></div></div>
         <div class="form-grid user-form-grid">
             <div><label for="{{ form.church.id_for_label }}">Church <span class="user-optional">Optional</span></label>{{ form.church }}{{ form.church.errors }}</div>
-            <div><label for="{{ form.role.id_for_label }}">System Role</label>{{ form.role }}{{ form.role.errors }}</div>
+            <div><label for="{{ form.role.id_for_label }}">System Roles <span class="field-translation">Majukumu ya mfumo</span></label>{{ form.role }}{{ form.role.errors }}</div>
             <div class="user-active-field">{{ form.is_active }}<label for="{{ form.is_active.id_for_label }}">Allow this user to sign in</label>{{ form.is_active.errors }}</div>
         </div>
     </section>

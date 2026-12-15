@@ -30,7 +30,7 @@ def role_required(*roles):
 
             if not request.user.is_authenticated:
                 return redirect_to_login(request.get_full_path(), login_url="login")
-            if request.user.is_superuser or request.user.role in allowed_roles:
+            if request.user.is_superuser or not request.user.system_roles.isdisjoint(allowed_roles):
                 return view_func(request, *args, **kwargs)
             raise PermissionDenied("You do not have permission to access this page.")
 

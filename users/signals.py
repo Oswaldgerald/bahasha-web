@@ -27,12 +27,14 @@ def remember_user_security_state(sender, instance, **kwargs):
         "password",
         "is_active",
         "role",
+        "additional_roles",
+        "church_id",
     ).first()
 
 
 @receiver(post_save, sender=User)
 def revoke_sessions_after_user_security_change(sender, instance, created, **kwargs):
-    """Revoke mobile sessions after password or active-state changes."""
+    """Revoke mobile sessions after credential, role, or church changes."""
 
     previous = getattr(instance, "_previous_api_security_state", None)
     if created or not previous:
@@ -41,6 +43,8 @@ def revoke_sessions_after_user_security_change(sender, instance, created, **kwar
         previous["password"] != instance.password
         or (previous["is_active"] and not instance.is_active)
         or previous["role"] != instance.role
+        or set(previous["additional_roles"]) != set(instance.additional_roles)
+        or previous["church_id"] != instance.church_id
     ):
         revoke_user_sessions(instance.pk)
 

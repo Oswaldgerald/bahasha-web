@@ -1,4 +1,5 @@
 from django.contrib.auth.models import AbstractUser
+from django.contrib.postgres.fields import ArrayField
 from django.db import models
 from pathlib import Path
 import uuid
@@ -39,6 +40,11 @@ class User(AbstractUser):
     full_name = models.CharField(max_length=255)
     phone_number = models.CharField(max_length=20, unique=True)
     role = models.CharField(max_length=30, choices=ROLE_CHOICES)
+    additional_roles = ArrayField(
+        models.CharField(max_length=30, choices=ROLE_CHOICES),
+        default=list,
+        blank=True,
+    )
     profile_picture = models.ImageField(
         upload_to=profile_picture_path,
         blank=True,
@@ -54,6 +60,22 @@ class User(AbstractUser):
         verbose_name = "User"
         verbose_name_plural = "Users"
         ordering = ["full_name"]
+
+    @property
+    def system_roles(self):
+        """Return all assigned role codes, including the legacy primary role."""
+        return {self.role, *self.additional_roles} & dict(self.ROLE_CHOICES).keys()
+
+    @property
+    def system_role_labels(self):
+        """Return display labels for the account's combined roles."""
+        roles = self.system_roles
+        return [label for code, label in self.ROLE_CHOICES if code in roles]
+
+    @classmethod
+    def with_system_role(cls, role):
+        """Match a role whether it is primary or additional."""
+        return models.Q(role=role) | models.Q(additional_roles__contains=[role])
 
     def __str__(self):
         """Return the user's name and assigned role."""

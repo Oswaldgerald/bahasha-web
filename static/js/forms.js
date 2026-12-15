@@ -19,6 +19,7 @@ document.addEventListener("DOMContentLoaded", () => {
             removeItemButton: select.multiple,
             searchEnabled,
             searchPlaceholderValue: select.dataset.searchPlaceholder || "Type to search",
+            placeholderValue: select.multiple ? select.dataset.searchPlaceholder || "Type to search" : null,
             shouldSort: false,
         });
 

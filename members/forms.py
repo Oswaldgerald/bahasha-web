@@ -328,13 +328,19 @@ class MemberRegistrationForm(MemberCreateForm):
         super().__init__(*args, **kwargs)
         public_fields = {
             "church", "full_name", "phone_country_code", "phone_number", "email",
-            "username", "password", "password_confirmation", "residence_area",
-            "residence_neighborhood",
+            "username", "password", "password_confirmation", "gender", "marital_status",
+            *PROFILE_FIELDS,
         }
         for name in self.fields.keys() - public_fields:
             del self.fields[name]
         self.fields["password"].strip = False
         self.fields["username"].validators.append(UnicodeUsernameValidator())
+        for name in ("is_baptized", "is_confirmed"):
+            self.fields[name].widget.choices = [
+                ("unknown", "Not specified / Haijabainishwa"),
+                ("true", "Yes / Ndiyo"),
+                ("false", "No / Hapana"),
+            ]
         church_ids = list(self.fields["church"].queryset.values_list("pk", flat=True)[:2])
         self.has_active_church = bool(church_ids)
         if len(church_ids) == 1:
@@ -362,4 +368,4 @@ class MemberRegistrationForm(MemberCreateForm):
 
     def save(self):
         """Send a validated application through the pending-registration service."""
-        return register_member(self.cleaned_data)
+        return register_member(self.cleaned_data, profile=self.profile_data())

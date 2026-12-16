@@ -270,6 +270,33 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
 }
 
+.auth-registration-section {
+    border: 0;
+    border-top: 1px solid var(--color-border);
+    display: grid;
+    gap: 14px;
+    margin: 0;
+    min-inline-size: 0;
+    padding: 12px 0 0;
+}
+
+.auth-registration-section legend {
+    font-weight: 700;
+    padding-inline-end: 8px;
+}
+
+.auth-registration-section legend span,
+.auth-registration-section summary span {
+    color: var(--color-text-muted);
+    font-size: 12px;
+}
+
+.auth-registration-section summary {
+    cursor: pointer;
+    font-size: 14px;
+    padding-block: 8px;
+}
+
 .auth-registration-input input {
     padding-inline: 12px;
 }
@@ -279,7 +306,8 @@
     padding-right: 52px;
 }
 
-.auth-registration-input select {
+.auth-registration-input select,
+.auth-registration-input textarea {
     background: var(--color-surface);
     border: 1px solid var(--color-border-strong);
     border-radius: var(--radius);
@@ -288,6 +316,11 @@
     min-height: 54px;
     padding: 10px 12px;
     width: 100%;
+}
+
+.auth-registration-input textarea {
+    box-sizing: border-box;
+    resize: vertical;
 }
 
 .auth-registration-input select:disabled {

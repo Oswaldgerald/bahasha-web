@@ -67,7 +67,7 @@ def create_member(data, *, profile=None):
     return member
 
 
-def register_member(data):
+def register_member(data, *, profile):
     """Create a pending account with a generated Bahasha number."""
     return create_member(
         {
@@ -75,7 +75,7 @@ def register_member(data):
             "approval_status": "PENDING",
             "bahasha_number": f"REG-{uuid4().hex.upper()}",
         },
-        profile={name: data[name] for name in ("residence_area", "residence_neighborhood")},
+        profile=profile,
     )
 
 

@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.db.models import Q
 from django.utils import timezone
 
@@ -15,7 +16,7 @@ from users.profile_pictures import validate_profile_picture
 from web.access import inherit_church_field
 
 from .models import Member
-from .services import create_member, update_member
+from .services import create_member, register_member, update_member
 
 
 PROFILE_FIELDS = (
@@ -313,3 +314,52 @@ class MemberEditForm(MemberBaseForm):
         """Delegate linked-record updates to the transactional member service."""
 
         return update_member(self.member, self.cleaned_data, profile=self.profile_data())
+
+
+class MemberRegistrationForm(MemberCreateForm):
+    """Accept only applicant-editable fields for public member registration."""
+
+    password_confirmation = forms.CharField(
+        strip=False, widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        """Remove staff-only fields and default to the only active church."""
+        super().__init__(*args, **kwargs)
+        public_fields = {
+            "church", "full_name", "phone_country_code", "phone_number", "email",
+            "username", "password", "password_confirmation", "residence_area",
+            "residence_neighborhood",
+        }
+        for name in self.fields.keys() - public_fields:
+            del self.fields[name]
+        self.fields["password"].strip = False
+        self.fields["username"].validators.append(UnicodeUsernameValidator())
+        church_ids = list(self.fields["church"].queryset.values_list("pk", flat=True)[:2])
+        self.has_active_church = bool(church_ids)
+        if len(church_ids) == 1:
+            self.initial["church"] = church_ids[0]
+            self.fields["church"].disabled = True
+            self.fields["church"].empty_label = None
+
+    def clean(self):
+        """Validate confirmation and password similarity to the applicant."""
+        cleaned = super().clean()
+        password = cleaned.get("password")
+        confirmation = cleaned.get("password_confirmation")
+        if password and confirmation and password != confirmation:
+            self.add_error("password_confirmation", "Passwords do not match. Manenosiri hayafanani.")
+        if password:
+            applicant = User(**{
+                name: cleaned.get(name, "")
+                for name in ("username", "full_name", "email", "phone_number")
+            })
+            try:
+                validate_password(password, user=applicant)
+            except forms.ValidationError as error:
+                self.add_error("password", error)
+        return cleaned
+
+    def save(self):
+        """Send a validated application through the pending-registration service."""
+        return register_member(self.cleaned_data)

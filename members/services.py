@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -63,6 +65,18 @@ def create_member(data, *, profile=None):
         user.profile_picture = data["profile_picture"]
         user.save(update_fields=["profile_picture", "updated_at"])
     return member
+
+
+def register_member(data):
+    """Create a pending account with a generated Bahasha number."""
+    return create_member(
+        {
+            **data,
+            "approval_status": "PENDING",
+            "bahasha_number": f"REG-{uuid4().hex.upper()}",
+        },
+        profile={name: data[name] for name in ("residence_area", "residence_neighborhood")},
+    )
 
 
 @transaction.atomic

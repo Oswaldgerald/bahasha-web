@@ -1,8 +1,8 @@
 from .models import Member
 
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
-from django.db import models
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import IntegrityError, models, transaction
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.shortcuts import redirect
@@ -25,7 +25,7 @@ from .csv_io import (
     import_members_csv,
     write_members_csv,
 )
-from .forms import MemberCreateForm, MemberCsvUploadForm, MemberEditForm
+from .forms import MemberCreateForm, MemberCsvUploadForm, MemberEditForm, MemberRegistrationForm
 from web.pagination import paginate_queryset
 from web.access import (
     CHURCH_ADMIN_ROLES,
@@ -37,6 +37,35 @@ from web.access import (
 
 
 MEMBER_CSV_ROLES = {"ADMIN", "MAIN_PASTOR"}
+
+
+def member_registration(request):
+    """Accept an unauthenticated application for staff review."""
+    if request.user.is_authenticated:
+        return redirect("web_profile")
+    form = MemberRegistrationForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            with transaction.atomic():
+                member = form.save()
+                create_audit_log(
+                    user=member.user, church=member.church, action="MEMBER_CREATED",
+                    description="Member submitted a registration for approval.",
+                    entity_type="Member", entity_id=member.pk, request=request,
+                )
+        except (IntegrityError, ValidationError):
+            form.add_error(None, "Registration could not be saved. Contact your church office if you already have an account.")
+        else:
+            request.session["member_registration_submitted"] = True
+            return redirect("member_registration_complete")
+    return render(request, "members/register.html", {"form": form})
+
+
+def member_registration_complete(request):
+    """Show the confirmation only after a successful submission."""
+    if not request.session.pop("member_registration_submitted", False):
+        return redirect("member_registration")
+    return render(request, "members/registration_complete.html")
 
 
 def require_member_csv_access(user):

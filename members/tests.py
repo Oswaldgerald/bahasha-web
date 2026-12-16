@@ -367,6 +367,65 @@ class MemberViewTests(TestCase):
         self.assertEqual(other_response.status_code, 404)
 
 
+class MemberRegistrationTests(TestCase):
+    def setUp(self):
+        self.church = Church.objects.create(church_code="REG", church_name="Registration Church")
+        self.inactive_church = Church.objects.create(
+            church_code="INACTIVE-REG", church_name="Inactive Registration Church", is_active=False,
+        )
+        self.url = reverse("member_registration")
+        self.password = "Example-Registration-2026!"
+        self.payload = {
+            "username": "new-msharika", "full_name": "New Member",
+            "phone_country_code": "255", "phone_number": "712300878",
+            "password": self.password, "password_confirmation": self.password,
+            "residence_area": "Kinondoni",
+        }
+
+    def test_login_links_to_registration_and_prefills_only_active_church(self):
+        self.assertContains(self.client.get(reverse("login")), f'href="{self.url}"')
+        response = self.client.get(self.url)
+        self.assertContains(response, "Usajili wa msharika")
+        self.assertTrue(response.context["form"].fields["church"].disabled)
+        self.assertEqual(response.context["form"]["church"].value(), self.church.pk)
+        self.assertNotContains(response, self.inactive_church.church_name)
+
+    def test_application_ignores_staff_fields_and_requires_approval_to_sign_in(self):
+        response = self.client.post(self.url, self.payload | {
+            "church": self.inactive_church.pk, "approval_status": "APPROVED",
+            "role": "ADMIN", "bahasha_number": "CLAIMED", "is_active": "on",
+        })
+        self.assertRedirects(response, reverse("member_registration_complete"))
+        member = Member.objects.get(user__username=self.payload["username"])
+        self.assertEqual(member.church, self.church)
+        self.assertEqual(member.user.role, "MEMBER")
+        self.assertEqual(member.approval_status, "PENDING")
+        self.assertTrue(member.bahasha_number.startswith("REG-"))
+        self.assertEqual(member.residence_area, "Kinondoni")
+        self.assertFalse(member.is_active)
+        self.assertFalse(self.client.login(username=member.user.username, password=self.password))
+        staff = User.objects.create_user(
+            username="registration-admin", full_name="Registration Staff",
+            phone_number="+255712300879", role="ADMIN", church=self.church,
+        )
+        self.client.force_login(staff)
+        self.assertRedirects(
+            self.client.post(reverse("web_member_approve", args=[member.pk])),
+            reverse("web_members"),
+        )
+        self.client.logout()
+        self.assertTrue(self.client.login(username=member.user.username, password=self.password))
+
+    def test_registration_validates_password_and_requires_an_active_church(self):
+        response = self.client.post(self.url, self.payload | {"password_confirmation": "different"})
+        self.assertContains(response, "Passwords do not match")
+        self.assertFalse(Member.objects.exists())
+        self.church.is_active = False
+        self.church.save()
+        self.assertContains(self.client.post(self.url, self.payload), "Registration is unavailable")
+        self.assertFalse(Member.objects.exists())
+
+
 class MemberCsvTests(TestCase):
     def setUp(self):
         self.church = Church.objects.create(

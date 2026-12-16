@@ -5,6 +5,7 @@
     const steps = [...form.querySelectorAll("[data-registration-step]")];
     const progress = form.querySelector("[data-registration-progress]");
     const status = form.querySelector("[data-registration-status]");
+    const statusSw = form.querySelector("[data-registration-status-sw]");
     const back = form.querySelector("[data-registration-back]");
     const next = form.querySelector("[data-registration-next]");
     const submit = form.querySelector("[data-registration-submit]");
@@ -23,7 +24,8 @@
         next.hidden = last;
         submit.hidden = !last;
         note.hidden = !last;
-        status.textContent = `Step ${index + 1} of ${steps.length} / Hatua ya ${index + 1} kati ya ${steps.length}`;
+        status.textContent = `Step ${index + 1} of ${steps.length}`;
+        statusSw.textContent = `Hatua ya ${index + 1} kati ya ${steps.length}`;
         progress.querySelector("progress").value = index + 1;
         if (focus) {
             const heading = steps[index].querySelector("legend");

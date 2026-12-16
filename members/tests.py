@@ -394,6 +394,10 @@ class MemberRegistrationTests(TestCase):
         response = self.client.post(self.url, self.payload | {
             "church": self.inactive_church.pk, "approval_status": "APPROVED",
             "role": "ADMIN", "bahasha_number": "CLAIMED", "is_active": "on",
+            "gender": "FEMALE", "marital_status": "MARRIED", "date_of_birth": "1995-04-03",
+            "is_baptized": "true", "is_confirmed": "false", "participates_online_only": "on",
+            "residence_neighborhood": "Mbuyuni", "residence_street": "Example Road",
+            "residence_house_number": "14A", "residence_directions": "Near the school",
         })
         self.assertRedirects(response, reverse("member_registration_complete"))
         member = Member.objects.get(user__username=self.payload["username"])
@@ -402,6 +406,16 @@ class MemberRegistrationTests(TestCase):
         self.assertEqual(member.approval_status, "PENDING")
         self.assertTrue(member.bahasha_number.startswith("REG-"))
         self.assertEqual(member.residence_area, "Kinondoni")
+        self.assertEqual(member.gender, "FEMALE")
+        self.assertEqual(member.marital_status, "MARRIED")
+        self.assertEqual(member.date_of_birth.isoformat(), "1995-04-03")
+        self.assertIs(member.is_baptized, True)
+        self.assertIs(member.is_confirmed, False)
+        self.assertTrue(member.participates_online_only)
+        self.assertEqual(member.residence_neighborhood, "Mbuyuni")
+        self.assertEqual(member.residence_street, "Example Road")
+        self.assertEqual(member.residence_house_number, "14A")
+        self.assertEqual(member.residence_directions, "Near the school")
         self.assertFalse(member.is_active)
         self.assertFalse(self.client.login(username=member.user.username, password=self.password))
         staff = User.objects.create_user(
@@ -415,6 +429,11 @@ class MemberRegistrationTests(TestCase):
         )
         self.client.logout()
         self.assertTrue(self.client.login(username=member.user.username, password=self.password))
+
+    def test_registration_rejects_future_birth_date(self):
+        response = self.client.post(self.url, self.payload | {"date_of_birth": "2999-01-01"})
+        self.assertContains(response, "Date of birth cannot be in the future")
+        self.assertFalse(Member.objects.exists())
 
     def test_registration_validates_password_and_requires_an_active_church(self):
         response = self.client.post(self.url, self.payload | {"password_confirmation": "different"})

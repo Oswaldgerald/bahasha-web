@@ -8,11 +8,16 @@
 </div>
 
 {% if access.system_admin and not request.single_church_workspace %}
-<form method="post" action="{% url 'web_church_workspace_update' %}" class="card standard-form">
-    {% csrf_token %}
-    {% include "partials/form_field.html" with field=workspace_form.church label="Working church" label_sw="Kanisa la kazi" %}
-    <div class="form-submit-row"><button type="submit" class="btn-primary"><i data-lucide="check" aria-hidden="true"></i> Apply Church</button></div>
-</form>
+<section class="card standard-form-card">
+    {% include "partials/form_section_header.html" with icon="landmark" title="Church Workspace" subtitle="Kanisa unalosimamia" subtitle_lang="sw" %}
+    <form method="post" action="{% url 'web_church_workspace_update' %}" class="standard-form">
+        {% csrf_token %}
+        <div class="form-grid form-grid-single">
+            {% include "partials/form_field.html" with field=workspace_form.church label="Working church" label_sw="Kanisa la kazi" %}
+        </div>
+        <div class="form-submit-row"><button type="submit" class="btn-primary"><i data-lucide="check" aria-hidden="true"></i> Apply Church</button></div>
+    </form>
+</section>
 {% endif %}
 
 <section class="card list-table-card" aria-label="Registered churches">

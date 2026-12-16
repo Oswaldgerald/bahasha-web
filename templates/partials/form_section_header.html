@@ -4,6 +4,6 @@
     </span>
     <div>
         <h2>{{ title }}</h2>
-        {% if subtitle %}<p>{{ subtitle }}</p>{% endif %}
+        {% if subtitle %}<p{% if subtitle_lang %} lang="{{ subtitle_lang }}"{% endif %}>{{ subtitle }}</p>{% endif %}
     </div>
 </div>

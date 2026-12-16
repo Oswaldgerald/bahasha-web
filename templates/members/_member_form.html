@@ -3,10 +3,7 @@
     {{ form.non_field_errors }}
 
     <section class="card member-form-section">
-        <div class="member-section-heading">
-            <span class="member-form-section-icon"><i data-lucide="contact-round" aria-hidden="true"></i></span>
-            <div><h2>Personal Details</h2><p>Member identity and contact information</p></div>
-        </div>
+        {% include "partials/form_section_header.html" with icon="contact-round" title="Personal Details" subtitle="Taarifa binafsi" subtitle_lang="sw" %}
         <div class="member-photo-editor">
             <div class="member-photo-preview" data-member-photo-preview>
                 <img
@@ -21,77 +18,67 @@
                 </span>
             </div>
             <div class="member-photo-controls">
-                <label for="{{ form.profile_picture.id_for_label }}">Member Photo <span class="member-optional">Optional</span></label>
+                <label for="{{ form.profile_picture.id_for_label }}">Member Photo <span class="field-translation" lang="sw">Picha ya msharika</span> <span class="field-optional">Optional</span></label>
                 {{ form.profile_picture }}
                 {{ form.profile_picture.errors }}
                 <small>JPEG, PNG, or WebP. Maximum size 5 MB.</small>
                 {% if form.remove_picture and member.user.profile_picture %}
-                    <label class="member-remove-photo">{{ form.remove_picture }} <span>Remove current photo</span></label>
+                    <label class="member-remove-photo">{{ form.remove_picture }} <span>Remove current photo <span class="field-translation" lang="sw">Ondoa picha ya sasa</span></span></label>
                 {% endif %}
             </div>
         </div>
         <div class="form-grid member-form-grid">
-            <div><label for="{{ form.full_name.id_for_label }}">Full Name</label>{{ form.full_name }}{{ form.full_name.errors }}</div>
-            <div class="member-phone-field">
-                <label for="{{ form.phone_number.id_for_label }}">Phone Number</label>
+            {% include "partials/form_field.html" with field=form.full_name label="Full Name" label_sw="Jina kamili" %}
+            <div class="form-field member-phone-field">
+                <label for="{{ form.phone_number.id_for_label }}">Phone Number <span class="field-translation" lang="sw">Namba ya simu</span></label>
                 <div class="member-phone-inputs">
-                    <div><span class="sr-only">Country code</span>{{ form.phone_country_code }}</div>
+                    <div><label class="sr-only" for="{{ form.phone_country_code.id_for_label }}">Country code</label>{{ form.phone_country_code }}</div>
                     <div>{{ form.phone_number }}</div>
                 </div>
                 {{ form.phone_country_code.errors }}{{ form.phone_number.errors }}
                 <small>Choose a country code, then enter the number without the leading zero.</small>
             </div>
-            <div><label for="{{ form.email.id_for_label }}">Email <span class="member-optional">Optional</span></label>{{ form.email }}{{ form.email.errors }}</div>
-            <div><label for="{{ form.gender.id_for_label }}">Gender <span class="member-optional">Optional</span></label>{{ form.gender }}{{ form.gender.errors }}</div>
-            <div><label for="{{ form.marital_status.id_for_label }}">Marital Status <span class="member-optional">Optional</span></label>{{ form.marital_status }}{{ form.marital_status.errors }}</div>
-            {% include "partials/form_field.html" with field=form.date_of_birth label="Date of birth" label_sw="Tarehe ya kuzaliwa" %}
+            {% include "partials/form_field.html" with field=form.email label="Email" label_sw="Barua pepe" optional=True %}
+            {% include "partials/form_field.html" with field=form.gender label="Gender" label_sw="Jinsia" optional=True %}
+            {% include "partials/form_field.html" with field=form.marital_status label="Marital Status" label_sw="Hali ya ndoa" optional=True %}
+            {% include "partials/form_field.html" with field=form.date_of_birth label="Date of Birth" label_sw="Tarehe ya kuzaliwa" optional=True %}
         </div>
     </section>
 
     <section class="card member-form-section">
-        <div class="member-section-heading">
-            <span class="member-form-section-icon"><i data-lucide="key-round" aria-hidden="true"></i></span>
-            <div><h2>Login Account</h2><p>Credentials used to access member services</p></div>
-        </div>
+        {% include "partials/form_section_header.html" with icon="key-round" title="Login Account" subtitle="Akaunti ya kuingia" subtitle_lang="sw" %}
         <div class="form-grid member-form-grid">
-            <div><label for="{{ form.username.id_for_label }}">Username</label>{{ form.username }}{{ form.username.errors }}</div>
+            {% include "partials/form_field.html" with field=form.username label="Username" label_sw="Jina la mtumiaji" %}
             {% if form.password %}
-            <div><label for="{{ form.password.id_for_label }}">Temporary Password</label>{{ form.password }}{{ form.password.errors }}</div>
+            {% include "partials/form_field.html" with field=form.password label="Temporary Password" label_sw="Nenosiri la muda" %}
             {% endif %}
-            <div><label for="{{ form.approval_status.id_for_label }}">Approval Status</label>{{ form.approval_status }}{{ form.approval_status.errors }}</div>
+            {% include "partials/form_field.html" with field=form.approval_status label="Approval Status" label_sw="Hali ya idhini" %}
             {% if form.is_active %}
-            <div class="member-checkbox-field">
-                {{ form.is_active }}
-                <label for="{{ form.is_active.id_for_label }}">Active member account</label>
-                {{ form.is_active.errors }}
-            </div>
+            {% include "partials/form_toggle.html" with field=form.is_active label="Active member account" label_sw="Akaunti inayotumika" %}
             {% endif %}
         </div>
     </section>
 
     <section class="card member-form-section">
-        <div class="member-section-heading">
-            <span class="member-form-section-icon"><i data-lucide="landmark" aria-hidden="true"></i></span>
-            <div><h2>Church Placement</h2><p>Congregation, Jumuiya, and contribution identity</p></div>
-        </div>
+        {% include "partials/form_section_header.html" with icon="landmark" title="Church Membership" subtitle="Usharika wa kanisa" subtitle_lang="sw" %}
         <div class="form-grid member-form-grid">
-            <div><label for="{{ form.church.id_for_label }}">Church</label>{{ form.church }}{{ form.church.errors }}</div>
-            <div><label for="{{ form.jumuiya.id_for_label }}">Jumuiya <span class="member-optional">Optional</span></label>{{ form.jumuiya }}{{ form.jumuiya.errors }}</div>
-            <div><label for="{{ form.bahasha_number.id_for_label }}">Bahasha Number</label>{{ form.bahasha_number }}{{ form.bahasha_number.errors }}</div>
+            {% include "partials/form_field.html" with field=form.church label="Church" label_sw="Kanisa" %}
+            {% include "partials/form_field.html" with field=form.jumuiya label="Community" label_sw="Jumuiya" optional=True %}
+            {% include "partials/form_field.html" with field=form.bahasha_number label="Bahasha Number" label_sw="Namba ya bahasha" %}
             {% include "partials/form_field.html" with field=form.is_baptized label="Baptized" label_sw="Ubatizo" %}
             {% include "partials/form_field.html" with field=form.is_confirmed label="Confirmed" label_sw="Kipaimara" %}
-            <div class="member-groups-field">
-                <label for="{{ form.church_groups.id_for_label }}">Church Groups <span class="field-translation">Vikundi vya kanisa</span> <span class="member-optional">Optional</span></label>
+            <div class="form-field form-field-wide member-groups-field">
+                <label for="{{ form.church_groups.id_for_label }}">Church Groups <span class="field-translation" lang="sw">Vikundi vya kanisa</span> <span class="field-optional">Optional</span></label>
                 {{ form.church_groups }}
                 {{ form.church_groups.errors }}
-                <small>Search by group name or type. <a href="{% url 'web_church_groups' %}">Manage groups</a></small>
+                <small><a href="{% url 'web_church_groups' %}">Manage groups <span class="field-translation" lang="sw">Simamia vikundi</span></a></small>
             </div>
-            <div class="member-demographics-field"><label for="{{ form.demographics.id_for_label }}">Demographics <span class="member-optional">Optional</span></label>{{ form.demographics }}{{ form.demographics.errors }}</div>
+            {% include "partials/form_field.html" with field=form.demographics label="Demographics" label_sw="Taarifa za kijamii" optional=True wide=True %}
         </div>
     </section>
 
     <section class="card member-form-section">
-        {% include "partials/form_section_header.html" with icon="map-pin" title="Residence" subtitle="Mahali unapoishi · Optional" %}
+        {% include "partials/form_section_header.html" with icon="map-pin" title="Residence" subtitle="Mahali anapoishi" subtitle_lang="sw" %}
         <div class="form-grid member-form-grid">
             {% include "partials/form_field.html" with field=form.residence_area label="Area" label_sw="Eneo" %}
             {% include "partials/form_field.html" with field=form.residence_neighborhood label="Neighborhood" label_sw="Mtaa" %}
@@ -104,17 +91,14 @@
                 {% include "partials/form_field.html" with field=form.residence_house_number label="House number" label_sw="Namba ya nyumba" %}
             </div>
         </details>
-        <div class="member-checkbox-field">
-            {{ form.participates_online_only }}
-            <label for="{{ form.participates_online_only.id_for_label }}">Participates online only <span class="field-translation">Anashiriki mtandaoni tu</span></label>
-        </div>
+        {% include "partials/form_toggle.html" with field=form.participates_online_only label="Participates online only" label_sw="Anashiriki mtandaoni tu" %}
     </section>
 
     <div class="member-form-actions">
-        <a href="{% url 'web_members' %}" class="btn-secondary">Cancel</a>
+        <a href="{% url 'web_members' %}" class="btn-secondary"><span class="member-action-copy">Cancel <small lang="sw">Ghairi</small></span></a>
         <button type="submit" class="btn-primary">
             <i data-lucide="save" aria-hidden="true"></i>
-            <span>{{ submit_label }}</span>
+            <span class="member-action-copy">{{ submit_label }} <small lang="sw">{{ submit_label_sw }}</small></span>
         </button>
     </div>
 </form>

@@ -1,9 +1,11 @@
 <div class="form-field{% if wide %} form-field-wide{% endif %}">
     <label for="{{ field.id_for_label }}">
         {{ label }}
-        {% if label_sw %}<span class="field-translation">{{ label_sw }}</span>{% endif %}
+        {% if label_sw %}<span class="field-translation" lang="sw">{{ label_sw }}</span>{% endif %}
+        {% if optional %}<span class="field-optional">Optional</span>{% endif %}
     </label>
     {{ field }}
+    {% if field.name == "church" and field.field.disabled and field.value %}<p class="field-help">Inherited church <span class="field-translation" lang="sw">Kanisa lililowekwa</span></p>{% endif %}
     {% if help_text %}<p class="field-help">{{ help_text }}</p>{% endif %}
     {{ field.errors }}
 </div>

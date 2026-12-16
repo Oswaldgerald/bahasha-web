@@ -337,6 +337,9 @@ class WebAccessControlTests(TestCase):
         response = self.client.get(reverse("web_member_create"))
         self.assertTrue(response.context["form"].fields["church"].disabled)
         self.assertContains(response, self.church.church_name)
+        self.assertContains(response, '<span class="field-translation" lang="sw">Kanisa</span>', html=True)
+        self.assertContains(response, "Jina kamili")
+        self.assertContains(response, "Hifadhi msharika")
 
     def test_superuser_workspace_scopes_forms_lists_and_writes(self):
         admin = self.create_user("ADMIN", 10)

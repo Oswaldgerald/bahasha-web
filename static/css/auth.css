@@ -264,6 +264,32 @@
     text-align: center;
 }
 
+.auth-page.auth-sign-in-page {
+    padding-block-start: max(84px, clamp(24px, 6vw, 96px));
+    position: relative;
+}
+
+.auth-register-button {
+    border-color: transparent;
+    box-shadow: 0 4px 16px rgba(12, 24, 40, 0.24);
+    inset-block-start: max(18px, env(safe-area-inset-top));
+    inset-inline-start: max(18px, env(safe-area-inset-left));
+    min-height: 48px;
+    padding-inline: 16px;
+    position: absolute;
+}
+
+.auth-register-button svg {
+    color: var(--color-brand);
+}
+
+.auth-register-translation {
+    border-inline-start: 1px solid var(--color-border-strong);
+    color: var(--color-text-muted);
+    font-weight: 500;
+    padding-inline-start: 8px;
+}
+
 .auth-page.auth-registration-page {
     align-items: flex-start;
     background-position: center top;

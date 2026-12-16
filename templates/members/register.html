@@ -4,7 +4,12 @@
 {% block heading %}Member Registration{% endblock %}
 {% block subtitle %}<span lang="sw">Usajili wa msharika</span>{% endblock %}
 {% block page_modifier %} auth-registration-page{% endblock %}
-{% block extra_js %}<script src="{% static 'js/registration.js' %}" defer></script>{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'vendor/choices/choices.min.css' %}">{% endblock %}
+{% block extra_js %}
+<script src="{% static 'vendor/choices/choices.min.js' %}" defer></script>
+<script src="{% static 'js/forms.js' %}" defer></script>
+<script src="{% static 'js/registration.js' %}" defer></script>
+{% endblock %}
 
 {% block content %}
     {% if form.has_active_church %}

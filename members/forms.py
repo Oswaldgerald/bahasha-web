@@ -335,6 +335,20 @@ class MemberRegistrationForm(MemberCreateForm):
             del self.fields[name]
         self.fields["password"].strip = False
         self.fields["username"].validators.append(UnicodeUsernameValidator())
+        for name, placeholder in {
+            "church": "Search churches / Tafuta kanisa",
+            "phone_country_code": "Search country or code / Tafuta nchi au msimbo",
+            "gender": "Search / Tafuta",
+            "marital_status": "Search / Tafuta",
+            "is_baptized": "Search / Tafuta",
+            "is_confirmed": "Search / Tafuta",
+        }.items():
+            self.fields[name].widget.attrs.update({
+                "data-search-placeholder": placeholder,
+                "data-no-results": "No matches / Hakuna matokeo",
+                "data-label-id": f"{self[name].id_for_label}_label",
+            })
+        self.fields["church"].empty_label = "Choose a church / Chagua kanisa"
         for name in ("is_baptized", "is_confirmed"):
             self.fields[name].widget.choices = [
                 ("unknown", "Not specified / Haijabainishwa"),

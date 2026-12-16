@@ -317,6 +317,11 @@
     letter-spacing: 0;
 }
 
+.auth-registration-page .auth-subtitle {
+    font-weight: 600;
+    margin-top: 5px;
+}
+
 .auth-registration-grid {
     display: grid;
     gap: 14px 18px;
@@ -331,23 +336,26 @@
 
 .auth-registration-page .auth-field label {
     flex: 1;
-    line-height: 1.35;
+    font-size: 14px;
+    line-height: 1.4;
     margin-bottom: 6px;
 }
 
 .auth-field label .auth-registration-translation {
+    color: var(--color-text-muted);
     display: block;
+    font-weight: 500;
     margin: 2px 0 0;
 }
 
 .auth-field label .auth-registration-optional {
+    color: var(--color-text-muted);
     font-size: 11px;
     font-weight: 500;
 }
 
 .auth-registration-section {
     border: 0;
-    border-top: 1px solid var(--color-border);
     display: grid;
     gap: 14px;
     margin: 0;
@@ -355,21 +363,51 @@
     padding: 12px 0 0;
 }
 
-.auth-registration-section legend {
+.auth-registration-section .auth-registration-title {
+    color: var(--color-text);
+    font-size: 21px;
     font-weight: 700;
+    line-height: 1.25;
     padding-inline-end: 8px;
 }
 
-.auth-registration-section legend span,
-.auth-registration-section summary span {
+.auth-registration-title span,
+.auth-registration-address summary span,
+.auth-registration-checkbox small,
+.auth-registration-note small {
     color: var(--color-text-muted);
+    display: block;
     font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+    margin-top: 2px;
 }
 
 .auth-registration-section summary {
     cursor: pointer;
     font-size: 14px;
     padding-block: 8px;
+}
+
+.auth-registration-address summary span {
+    margin-inline-start: 1em;
+}
+
+.auth-registration-note {
+    background: var(--color-surface-muted);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    line-height: 1.5;
+    padding: 12px;
+}
+
+.auth-registration-note strong,
+.auth-registration-note > span > span {
+    display: block;
+}
+
+.auth-registration-note strong {
+    color: var(--color-text);
 }
 
 .auth-registration-checkbox,
@@ -443,17 +481,27 @@
 .auth-registration-actions small {
     display: block;
     font-size: 11px;
+    font-weight: 500;
+    margin-top: 2px;
 }
 
 [data-registration] [hidden] {
     display: none;
 }
 
-.auth-registration-progress p {
+.auth-registration-progress .auth-registration-status {
+    align-items: baseline;
     color: var(--color-text-muted);
+    display: flex;
+    flex-wrap: wrap;
     font-size: 13px;
-    font-weight: 700;
-    margin: 0 0 6px;
+    gap: 2px 10px;
+    margin: 0 0 8px;
+}
+
+.auth-registration-status strong {
+    color: var(--color-brand);
+    font-variant-numeric: tabular-nums;
 }
 
 .auth-registration-progress progress {
@@ -480,12 +528,22 @@
         display: grid;
         grid-template-columns: minmax(0, 1fr);
     }
+
+    .auth-registration-section .auth-registration-title {
+        font-size: 19px;
+    }
 }
 
 .auth-form .errorlist {
     color: var(--color-danger);
     margin: 4px 0 0;
     padding-inline-start: 18px;
+}
+
+.auth-registration-page .errorlist {
+    font-size: 13px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
 }
 
 .auth-messages {

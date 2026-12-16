@@ -1,15 +1,21 @@
 {% extends "users/auth_base.html" %}
+{% load static %}
 {% block title %}Member Registration | Bahasha{% endblock %}
 {% block heading %}Member Registration{% endblock %}
 {% block subtitle %}<span lang="sw">Usajili wa msharika</span>{% endblock %}
 {% block page_modifier %} auth-registration-page{% endblock %}
+{% block extra_js %}<script src="{% static 'js/registration.js' %}" defer></script>{% endblock %}
 
 {% block content %}
     {% if form.has_active_church %}
-    <form method="post" class="auth-form">
+    <form method="post" class="auth-form" data-registration>
         {% csrf_token %}
         {{ form.non_field_errors }}
-        <fieldset class="auth-registration-section">
+        <div class="auth-registration-progress" data-registration-progress hidden>
+            <p data-registration-status aria-live="polite"></p>
+            <progress value="1" max="4" aria-label="Registration progress"></progress>
+        </div>
+        <fieldset class="auth-registration-section" data-registration-step>
         <legend>Personal Details <span lang="sw">Taarifa binafsi</span></legend>
         <div class="auth-registration-grid">
             {% include "members/_registration_field.html" with field=form.full_name label="Full Name" label_sw="Jina kamili" %}
@@ -22,7 +28,7 @@
         </div>
         </fieldset>
 
-        <fieldset class="auth-registration-section">
+        <fieldset class="auth-registration-section" data-registration-step>
         <legend>Church Membership <span lang="sw">Usharika wa kanisa</span></legend>
         {% include "members/_registration_field.html" with field=form.church label="Church" label_sw="Kanisa" %}
         <div class="auth-registration-grid">
@@ -36,7 +42,7 @@
         {{ form.participates_online_only.errors }}
         </fieldset>
 
-        <fieldset class="auth-registration-section">
+        <fieldset class="auth-registration-section" data-registration-step>
         <legend>Residence <span lang="sw">Mahali unapoishi</span></legend>
         <div class="auth-registration-grid">
             {% include "members/_registration_field.html" with field=form.residence_area label="Area" label_sw="Eneo" %}
@@ -52,7 +58,7 @@
         </details>
         </fieldset>
 
-        <fieldset class="auth-registration-section">
+        <fieldset class="auth-registration-section" data-registration-step>
         <legend>Login Account <span lang="sw">Akaunti ya kuingia</span></legend>
         {% include "members/_registration_field.html" with field=form.username label="Username" label_sw="Jina la mtumiaji" %}
         <div class="auth-registration-grid">
@@ -60,10 +66,12 @@
             {% include "members/_registration_field.html" with field=form.password_confirmation label="Confirm Password" label_sw="Thibitisha nenosiri" password=True %}
         </div>
         </fieldset>
-        <p class="auth-help"><i data-lucide="shield-check" aria-hidden="true"></i><span>Your church must approve your registration before you can sign in.<br><span lang="sw">Kanisa lako lazima liidhinishe usajili wako kabla ya kuingia.</span></span></p>
+        <p class="auth-help" data-registration-note><i data-lucide="shield-check" aria-hidden="true"></i><span>Your church must approve your registration before you can sign in.<br><span lang="sw">Kanisa lako lazima liidhinishe usajili wako kabla ya kuingia.</span></span></p>
         <div class="auth-registration-actions">
-            <a class="btn-secondary" href="{% url 'login' %}">Back to sign in <small lang="sw">Rudi kuingia</small></a>
-            <button type="submit" class="btn-primary"><i data-lucide="user-plus" aria-hidden="true"></i><span>Submit registration <small lang="sw">Tuma ombi</small></span></button>
+            <a class="btn-secondary" href="{% url 'login' %}" data-registration-exit><span>Back to sign in <small lang="sw">Rudi kuingia</small></span></a>
+            <button type="button" class="btn-secondary" data-registration-back hidden><i data-lucide="arrow-left" aria-hidden="true"></i><span>Back <small lang="sw">Rudi</small></span></button>
+            <button type="button" class="btn-primary" data-registration-next hidden><span>Next <small lang="sw">Endelea</small></span><i data-lucide="arrow-right" aria-hidden="true"></i></button>
+            <button type="submit" class="btn-primary" data-registration-submit><i data-lucide="user-plus" aria-hidden="true"></i><span>Submit registration <small lang="sw">Tuma ombi</small></span></button>
         </div>
     </form>
     {% else %}

@@ -247,6 +247,19 @@ textarea {
     margin-left: 5px;
 }
 
+.field-optional {
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 500;
+    margin-left: 5px;
+}
+
+select[data-native-select]:disabled {
+    appearance: none;
+    color: var(--color-text);
+    opacity: 1;
+}
+
 .field-help {
     color: var(--color-text-muted);
     font-size: 12px;

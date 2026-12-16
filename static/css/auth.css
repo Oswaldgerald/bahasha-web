@@ -264,10 +264,59 @@
     text-align: center;
 }
 
+.auth-page.auth-registration-page {
+    align-items: flex-start;
+    background-position: center top;
+    background-size: auto, auto, cover;
+    justify-content: center;
+    padding: 32px 20px;
+}
+
+.auth-registration-page .auth-shell {
+    margin: 0;
+    width: min(100%, 800px);
+}
+
+.auth-registration-page .login-card {
+    background: var(--color-surface);
+    border-radius: 8px;
+    padding: 32px;
+}
+
+.auth-registration-page .auth-header {
+    margin-bottom: 24px;
+}
+
+.auth-registration-page h1 {
+    letter-spacing: 0;
+}
+
 .auth-registration-grid {
     display: grid;
-    gap: 14px;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+    gap: 14px 18px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.auth-registration-page .auth-field {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.auth-registration-page .auth-field label {
+    flex: 1;
+    line-height: 1.35;
+    margin-bottom: 6px;
+}
+
+.auth-field label .auth-registration-translation {
+    display: block;
+    margin: 2px 0 0;
+}
+
+.auth-field label .auth-registration-optional {
+    font-size: 11px;
+    font-weight: 500;
 }
 
 .auth-registration-section {
@@ -297,8 +346,31 @@
     padding-block: 8px;
 }
 
+.auth-registration-checkbox,
+.auth-registration-address {
+    background: var(--color-surface-muted);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    min-width: 0;
+    padding: 8px 12px;
+}
+
+.auth-registration-checkbox input {
+    flex: 0 0 18px;
+}
+
+.auth-registration-address[open] {
+    padding-bottom: 12px;
+}
+
 .auth-registration-input input {
     padding-inline: 12px;
+}
+
+.auth-registration-input > :is(input, select, textarea) {
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
 }
 
 .auth-registration-input input[type="password"],
@@ -327,6 +399,43 @@
     appearance: none;
     background: var(--color-surface-muted);
     opacity: 1;
+}
+
+.auth-registration-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: flex-end;
+}
+
+.auth-registration-actions > :is(a, button) {
+    min-height: 48px;
+    text-align: center;
+    white-space: normal;
+}
+
+.auth-registration-actions small {
+    display: block;
+    font-size: 11px;
+}
+
+@media (max-width: 560px) {
+    .auth-page.auth-registration-page {
+        padding: 14px 12px;
+    }
+
+    .auth-registration-page .login-card {
+        padding: 20px 16px;
+    }
+
+    .auth-registration-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .auth-registration-actions {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 .auth-form .errorlist {

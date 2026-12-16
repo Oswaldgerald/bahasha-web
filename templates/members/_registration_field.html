@@ -1,5 +1,8 @@
 <div class="auth-field">
-    <label for="{{ field.id_for_label }}">{{ label }} <span lang="sw">{{ label_sw }}</span></label>
+    <label for="{{ field.id_for_label }}">
+        {{ label }}{% if not field.field.required %} <span class="auth-registration-optional">Optional</span>{% endif %}
+        <span class="auth-registration-translation" lang="sw">{{ label_sw }}</span>
+    </label>
     <div class="auth-input-wrap auth-registration-input">
         {{ field }}
         {% if password %}

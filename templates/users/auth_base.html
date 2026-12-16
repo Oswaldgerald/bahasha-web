@@ -11,7 +11,7 @@
     <script src="{% static 'js/app.js' %}" defer></script>
     <script src="{% static 'js/auth.js' %}" defer></script>
 </head>
-<body class="auth-page">
+<body class="auth-page{% block page_modifier %}{% endblock %}">
     <main class="auth-shell">
         <section class="login-card" aria-labelledby="auth-title">
             <header class="auth-header">

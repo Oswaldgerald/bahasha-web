@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Bahasha{% endblock %}</title>
     <link rel="stylesheet" href="{% static 'css/base.css' %}">
+    {% block extra_css %}{% endblock %}
     <link rel="stylesheet" href="{% static 'css/auth.css' %}">
     <script src="{% static 'vendor/lucide/lucide.min.js' %}" defer></script>
     <script src="{% static 'js/app.js' %}" defer></script>

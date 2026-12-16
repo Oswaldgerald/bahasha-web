@@ -42,6 +42,13 @@
     function report(field) {
         const details = field.closest("details");
         if (details) details.open = true;
+        if (field.choicesInstance) {
+            const control = field.closest(".choices");
+            control?.setAttribute("aria-invalid", "true");
+            control?.focus();
+            field.choicesInstance.showDropdown();
+            return;
+        }
         field.reportValidity();
     }
 
@@ -65,6 +72,11 @@
     back.addEventListener("click", () => showStep(current - 1));
     password.addEventListener("input", checkPasswords);
     confirmation.addEventListener("input", checkPasswords);
+    form.addEventListener("change", (event) => {
+        if (event.target.validity?.valid) {
+            event.target.closest(".choices")?.removeAttribute("aria-invalid");
+        }
+    });
     form.addEventListener("submit", (event) => {
         if (current < steps.length - 1) {
             event.preventDefault();

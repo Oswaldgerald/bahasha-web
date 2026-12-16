@@ -259,6 +259,49 @@
     width: 18px;
 }
 
+.auth-register-link {
+    margin: 18px 0 0;
+    text-align: center;
+}
+
+.auth-registration-grid {
+    display: grid;
+    gap: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+}
+
+.auth-registration-input input {
+    padding-inline: 12px;
+}
+
+.auth-registration-input input[type="password"],
+.auth-registration-input:has(.password-toggle) input {
+    padding-right: 52px;
+}
+
+.auth-registration-input select {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius);
+    color: var(--color-text);
+    font: inherit;
+    min-height: 54px;
+    padding: 10px 12px;
+    width: 100%;
+}
+
+.auth-registration-input select:disabled {
+    appearance: none;
+    background: var(--color-surface-muted);
+    opacity: 1;
+}
+
+.auth-form .errorlist {
+    color: var(--color-danger);
+    margin: 4px 0 0;
+    padding-inline-start: 18px;
+}
+
 .auth-messages {
     margin-bottom: 24px;
 }

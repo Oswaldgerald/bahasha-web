@@ -1,12 +1,15 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
 from django.urls import reverse_lazy
+from members import views as member_views
 
 from . import views
 
 urlpatterns = [
     path("", views.login_view, name="root_login"),
     path("login/", views.login_view, name="login"),
+    path("register/", member_views.member_registration, name="member_registration"),
+    path("register/complete/", member_views.member_registration_complete, name="member_registration_complete"),
     path("logout/", views.logout_view, name="logout"),
     path(
         "password-reset/",

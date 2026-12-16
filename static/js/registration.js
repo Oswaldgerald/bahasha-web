@@ -1,0 +1,86 @@
+(() => {
+    const form = document.querySelector("[data-registration]");
+    if (!form) return;
+
+    const steps = [...form.querySelectorAll("[data-registration-step]")];
+    const progress = form.querySelector("[data-registration-progress]");
+    const status = form.querySelector("[data-registration-status]");
+    const back = form.querySelector("[data-registration-back]");
+    const next = form.querySelector("[data-registration-next]");
+    const submit = form.querySelector("[data-registration-submit]");
+    const exit = form.querySelector("[data-registration-exit]");
+    const note = form.querySelector("[data-registration-note]");
+    const password = form.elements.password;
+    const confirmation = form.elements.password_confirmation;
+    let current = 0;
+
+    function showStep(index, focus = true) {
+        current = index;
+        const last = index === steps.length - 1;
+        steps.forEach((step, position) => { step.hidden = position !== index; });
+        back.hidden = index === 0;
+        exit.hidden = index !== 0;
+        next.hidden = last;
+        submit.hidden = !last;
+        note.hidden = !last;
+        status.textContent = `Step ${index + 1} of ${steps.length} / Hatua ya ${index + 1} kati ya ${steps.length}`;
+        progress.querySelector("progress").value = index + 1;
+        if (focus) {
+            const heading = steps[index].querySelector("legend");
+            heading.tabIndex = -1;
+            heading.focus({ preventScroll: true });
+            progress.scrollIntoView({ block: "start" });
+        }
+    }
+
+    function firstInvalid(step) {
+        return [...step.elements].find((field) => field.willValidate && !field.validity.valid);
+    }
+
+    function report(field) {
+        const details = field.closest("details");
+        if (details) details.open = true;
+        field.reportValidity();
+    }
+
+    function advance() {
+        const invalid = firstInvalid(steps[current]);
+        if (invalid) report(invalid);
+        else if (current < steps.length - 1) showStep(current + 1);
+    }
+
+    function checkPasswords() {
+        confirmation.setCustomValidity(
+            confirmation.value && confirmation.value !== password.value
+                ? "Passwords do not match. Manenosiri hayafanani."
+                : ""
+        );
+    }
+
+    form.noValidate = true;
+    progress.hidden = false;
+    next.addEventListener("click", advance);
+    back.addEventListener("click", () => showStep(current - 1));
+    password.addEventListener("input", checkPasswords);
+    confirmation.addEventListener("input", checkPasswords);
+    form.addEventListener("submit", (event) => {
+        if (current < steps.length - 1) {
+            event.preventDefault();
+            advance();
+            return;
+        }
+        checkPasswords();
+        for (const [index, step] of steps.entries()) {
+            const invalid = firstInvalid(step);
+            if (invalid) {
+                event.preventDefault();
+                if (index !== current) showStep(index);
+                report(invalid);
+                return;
+            }
+        }
+    });
+
+    const errorStep = steps.findIndex((step) => step.querySelector(".errorlist"));
+    showStep(Math.max(0, errorStep), errorStep >= 0);
+})();

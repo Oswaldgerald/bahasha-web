@@ -13,7 +13,7 @@
 
 {% block content %}
     {% if form.has_active_church %}
-    <form method="post" class="auth-form" data-registration>
+    <form method="post" enctype="multipart/form-data" class="auth-form" data-registration>
         {% csrf_token %}
         {{ form.non_field_errors }}
         <div class="auth-registration-progress" data-registration-progress hidden>
@@ -21,37 +21,27 @@
                 <strong data-registration-status></strong>
                 <span data-registration-status-sw lang="sw"></span>
             </p>
-            <progress value="1" max="4" aria-label="Registration progress"></progress>
+            <progress value="1" aria-label="Registration progress"></progress>
         </div>
         <fieldset class="auth-registration-section" data-registration-step>
         <legend class="auth-registration-title">Personal details <span lang="sw">Taarifa binafsi</span></legend>
         <div class="auth-registration-grid">
             {% include "members/_registration_field.html" with field=form.full_name label="Full Name" label_sw="Jina kamili" %}
-            {% include "members/_registration_field.html" with field=form.email label="Email" label_sw="Barua pepe" %}
-            {% include "members/_registration_field.html" with field=form.phone_country_code label="Country Code" label_sw="Msimbo wa nchi" %}
-            {% include "members/_registration_field.html" with field=form.phone_number label="Phone Number" label_sw="Namba ya simu" %}
             {% include "members/_registration_field.html" with field=form.date_of_birth label="Date of Birth" label_sw="Tarehe ya kuzaliwa" %}
+            {% include "members/_registration_field.html" with field=form.birthplace label="Place of Birth" label_sw="Mahali ulipozaliwa" %}
             {% include "members/_registration_field.html" with field=form.gender label="Gender" label_sw="Jinsia" %}
             {% include "members/_registration_field.html" with field=form.marital_status label="Marital Status" label_sw="Hali ya ndoa" %}
         </div>
+        {% include "members/_registration_field.html" with field=form.profile_picture label="Member Photo" label_sw="Picha ya msharika" help_text="JPEG, PNG, or WebP (up to 5 MB)." %}
         </fieldset>
 
         <fieldset class="auth-registration-section" data-registration-step>
-        <legend class="auth-registration-title">Church membership <span lang="sw">Usharika wa kanisa</span></legend>
-        {% include "members/_registration_field.html" with field=form.church label="Church" label_sw="Kanisa" %}
+        <legend class="auth-registration-title">Contact and residence <span lang="sw">Mawasiliano na makazi</span></legend>
         <div class="auth-registration-grid">
-            {% include "members/_registration_field.html" with field=form.is_baptized label="Baptized" label_sw="Ubatizo" %}
-            {% include "members/_registration_field.html" with field=form.is_confirmed label="Confirmed" label_sw="Kipaimara" %}
+            {% include "members/_registration_field.html" with field=form.phone_country_code label="Country Code" label_sw="Msimbo wa nchi" %}
+            {% include "members/_registration_field.html" with field=form.phone_number label="Phone Number" label_sw="Namba ya simu" %}
         </div>
-        <label class="auth-checkbox auth-registration-checkbox" for="{{ form.participates_online_only.id_for_label }}">
-            {{ form.participates_online_only }}
-            <span>Participates online only <small lang="sw">Anashiriki mtandaoni tu</small></span>
-        </label>
-        {{ form.participates_online_only.errors }}
-        </fieldset>
-
-        <fieldset class="auth-registration-section" data-registration-step>
-        <legend class="auth-registration-title">Home address <span lang="sw">Mahali unapoishi</span></legend>
+        {% include "members/_registration_field.html" with field=form.email label="Email" label_sw="Barua pepe" %}
         <div class="auth-registration-grid">
             {% include "members/_registration_field.html" with field=form.residence_area label="Area" label_sw="Eneo" %}
             {% include "members/_registration_field.html" with field=form.residence_neighborhood label="Neighborhood" label_sw="Mtaa" %}
@@ -64,6 +54,33 @@
                 {% include "members/_registration_field.html" with field=form.residence_house_number label="House Number" label_sw="Namba ya nyumba" %}
             </div>
         </details>
+        </fieldset>
+
+        <fieldset class="auth-registration-section" data-registration-step>
+        <legend class="auth-registration-title">Education and work <span lang="sw">Elimu na kazi</span></legend>
+        <div class="auth-registration-grid">
+            {% include "members/_registration_field.html" with field=form.education label="Education" label_sw="Elimu" %}
+            {% include "members/_registration_field.html" with field=form.occupation label="Occupation" label_sw="Kazi au shughuli" %}
+            {% include "members/_registration_field.html" with field=form.workplace label="Workplace" label_sw="Mahali pa kazi" %}
+            {% include "members/_registration_field.html" with field=form.professional_skills label="Skills or Profession" label_sw="Ujuzi au fani" %}
+        </div>
+        </fieldset>
+
+        <fieldset class="auth-registration-section" data-registration-step>
+        <legend class="auth-registration-title">Church life <span lang="sw">Maisha ya usharika</span></legend>
+        {% include "members/_registration_field.html" with field=form.church label="Church" label_sw="Kanisa" %}
+        <div class="auth-registration-grid">
+            {% include "members/_registration_field.html" with field=form.is_baptized label="Baptized" label_sw="Ubatizo" %}
+            {% include "members/_registration_field.html" with field=form.baptism_date label="Baptism Date" label_sw="Tarehe ya ubatizo" %}
+            {% include "members/_registration_field.html" with field=form.is_confirmed label="Confirmed" label_sw="Kipaimara" %}
+            {% include "members/_registration_field.html" with field=form.confirmation_date label="Confirmation Date" label_sw="Tarehe ya kipaimara" %}
+        </div>
+        {% include "members/_registration_field.html" with field=form.volunteer_interest label="Interested in Volunteering?" label_sw="Ungependa kujitolea kanisani?" %}
+        <label class="auth-checkbox auth-registration-checkbox" for="{{ form.participates_online_only.id_for_label }}">
+            {{ form.participates_online_only }}
+            <span>Participates online only <small lang="sw">Anashiriki mtandaoni tu</small></span>
+        </label>
+        {{ form.participates_online_only.errors }}
         </fieldset>
 
         <fieldset class="auth-registration-section" data-registration-step>

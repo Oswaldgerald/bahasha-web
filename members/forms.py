@@ -20,6 +20,8 @@ from .services import create_member, register_member, update_member
 
 
 PROFILE_FIELDS = (
+    "birthplace", "baptism_date", "confirmation_date", "occupation",
+    "workplace", "education", "professional_skills", "volunteer_interest",
     "date_of_birth", "is_baptized", "is_confirmed", "residence_area",
     "residence_neighborhood", "residence_street", "residence_house_number",
     "residence_directions", "participates_online_only",
@@ -110,6 +112,14 @@ class MemberBaseForm(forms.Form):
     date_of_birth = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
     is_baptized = forms.NullBooleanField(required=False)
     is_confirmed = forms.NullBooleanField(required=False)
+    birthplace = forms.CharField(max_length=120, required=False)
+    baptism_date = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    confirmation_date = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    occupation = forms.CharField(max_length=120, required=False)
+    workplace = forms.CharField(max_length=120, required=False)
+    education = forms.CharField(max_length=120, required=False)
+    professional_skills = forms.CharField(max_length=255, required=False)
+    volunteer_interest = forms.NullBooleanField(required=False)
     residence_area = forms.CharField(max_length=120, required=False)
     residence_neighborhood = forms.CharField(max_length=120, required=False)
     residence_street = forms.CharField(max_length=120, required=False)
@@ -257,6 +267,19 @@ class MemberBaseForm(forms.Form):
         """Validate cross-field church relationships after individual fields."""
 
         cleaned_data = super().clean()
+        today = timezone.localdate()
+        for date_field, status_field in (
+            ("baptism_date", "is_baptized"), ("confirmation_date", "is_confirmed")
+        ):
+            event_date = cleaned_data.get(date_field)
+            if not event_date:
+                continue
+            if event_date > today:
+                self.add_error(date_field, "The date cannot be in the future.")
+            elif cleaned_data.get("date_of_birth") and event_date < cleaned_data["date_of_birth"]:
+                self.add_error(date_field, "The date cannot be before the date of birth.")
+            elif cleaned_data.get(status_field) is False:
+                self.add_error(date_field, "Remove this date or change the answer to Yes.")
         church = cleaned_data.get("church")
         jumuiya = cleaned_data.get("jumuiya")
         church_groups = cleaned_data.get("church_groups")
@@ -329,6 +352,7 @@ class MemberRegistrationForm(MemberCreateForm):
         public_fields = {
             "church", "full_name", "phone_country_code", "phone_number", "email",
             "username", "password", "password_confirmation", "gender", "marital_status",
+            "profile_picture",
             *PROFILE_FIELDS,
         }
         for name in self.fields.keys() - public_fields:
@@ -342,6 +366,7 @@ class MemberRegistrationForm(MemberCreateForm):
             "marital_status": "Search / Tafuta",
             "is_baptized": "Search / Tafuta",
             "is_confirmed": "Search / Tafuta",
+            "volunteer_interest": "Search / Tafuta",
         }.items():
             self.fields[name].widget.attrs.update({
                 "data-search-placeholder": placeholder,
@@ -349,7 +374,7 @@ class MemberRegistrationForm(MemberCreateForm):
                 "data-label-id": f"{self[name].id_for_label}_label",
             })
         self.fields["church"].empty_label = "Choose a church / Chagua kanisa"
-        for name in ("is_baptized", "is_confirmed"):
+        for name in ("is_baptized", "is_confirmed", "volunteer_interest"):
             self.fields[name].widget.choices = [
                 ("unknown", "Not specified / Haijabainishwa"),
                 ("true", "Yes / Ndiyo"),
@@ -361,6 +386,13 @@ class MemberRegistrationForm(MemberCreateForm):
             self.initial["church"] = church_ids[0]
             self.fields["church"].disabled = True
             self.fields["church"].empty_label = None
+
+    def clean_profile_picture(self):
+        """Use the verified image type for the public upload's stored extension."""
+        picture = super().clean_profile_picture()
+        if picture:
+            picture.name = f"profile.{picture.image.format.lower()}"
+        return picture
 
     def clean(self):
         """Validate confirmation and password similarity to the applicant."""

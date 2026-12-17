@@ -11,5 +11,6 @@
         </button>
         {% endif %}
     </div>
+    {% if help_text %}<small class="auth-field-help">{{ help_text }}</small>{% endif %}
     {{ field.errors }}
 </div>

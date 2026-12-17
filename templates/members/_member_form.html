@@ -42,6 +42,7 @@
             {% include "partials/form_field.html" with field=form.gender label="Gender" label_sw="Jinsia" optional=True %}
             {% include "partials/form_field.html" with field=form.marital_status label="Marital Status" label_sw="Hali ya ndoa" optional=True %}
             {% include "partials/form_field.html" with field=form.date_of_birth label="Date of Birth" label_sw="Tarehe ya kuzaliwa" optional=True %}
+            {% include "partials/form_field.html" with field=form.birthplace label="Place of Birth" label_sw="Mahali alipozaliwa" optional=True %}
         </div>
     </section>
 
@@ -66,7 +67,10 @@
             {% include "partials/form_field.html" with field=form.jumuiya label="Community" label_sw="Jumuiya" optional=True %}
             {% include "partials/form_field.html" with field=form.bahasha_number label="Bahasha Number" label_sw="Namba ya bahasha" %}
             {% include "partials/form_field.html" with field=form.is_baptized label="Baptized" label_sw="Ubatizo" %}
+            {% include "partials/form_field.html" with field=form.baptism_date label="Baptism Date" label_sw="Tarehe ya ubatizo" optional=True %}
             {% include "partials/form_field.html" with field=form.is_confirmed label="Confirmed" label_sw="Kipaimara" %}
+            {% include "partials/form_field.html" with field=form.confirmation_date label="Confirmation Date" label_sw="Tarehe ya kipaimara" optional=True %}
+            {% include "partials/form_field.html" with field=form.volunteer_interest label="Interested in Volunteering?" label_sw="Angependa kujitolea?" optional=True %}
             <div class="form-field form-field-wide member-groups-field">
                 <label for="{{ form.church_groups.id_for_label }}">Church Groups <span class="field-translation" lang="sw">Vikundi vya kanisa</span> <span class="field-optional">Optional</span></label>
                 {{ form.church_groups }}
@@ -92,6 +96,16 @@
             </div>
         </details>
         {% include "partials/form_toggle.html" with field=form.participates_online_only label="Participates online only" label_sw="Anashiriki mtandaoni tu" %}
+    </section>
+
+    <section class="card member-form-section" id="education-work" tabindex="-1">
+        {% include "partials/form_section_header.html" with icon="briefcase" title="Education and Work" subtitle="Elimu na kazi" subtitle_lang="sw" %}
+        <div class="form-grid member-form-grid">
+            {% include "partials/form_field.html" with field=form.education label="Education" label_sw="Elimu" optional=True %}
+            {% include "partials/form_field.html" with field=form.occupation label="Occupation" label_sw="Kazi au shughuli" optional=True %}
+            {% include "partials/form_field.html" with field=form.workplace label="Workplace" label_sw="Mahali pa kazi" optional=True %}
+            {% include "partials/form_field.html" with field=form.professional_skills label="Skills or Profession" label_sw="Ujuzi au fani" optional=True %}
+        </div>
     </section>
 
     <div class="member-form-actions">

@@ -431,6 +431,28 @@
     padding-inline: 12px;
 }
 
+.auth-registration-input input[type="file"] {
+    border-style: dashed;
+    padding: 8px;
+}
+
+.auth-registration-input input[type="file"]::file-selector-button {
+    background: var(--color-brand-soft);
+    border: 0;
+    border-radius: 6px;
+    color: var(--color-brand-strong);
+    cursor: pointer;
+    font: inherit;
+    margin-inline-end: 8px;
+    padding: 8px;
+}
+
+.auth-field-help {
+    color: var(--color-text-muted);
+    font-size: 12px;
+    margin-top: 5px;
+}
+
 .auth-registration-input > :is(input, select, textarea) {
     box-sizing: border-box;
     max-width: 100%;

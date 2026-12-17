@@ -431,6 +431,9 @@ class MemberRegistrationTests(TestCase):
             "role": "ADMIN", "bahasha_number": "CLAIMED", "is_active": "on",
             "gender": "FEMALE", "marital_status": "MARRIED", "date_of_birth": "1995-04-03",
             "is_baptized": "true", "is_confirmed": "false", "participates_online_only": "on",
+            "birthplace": "Moshi", "baptism_date": "2002-06-10",
+            "education": "Diploma", "occupation": "Teacher", "workplace": "Example School",
+            "professional_skills": "Teaching", "volunteer_interest": "true",
             "residence_neighborhood": "Mbuyuni", "residence_street": "Example Road",
             "residence_house_number": "14A", "residence_directions": "Near the school",
         })
@@ -445,6 +448,13 @@ class MemberRegistrationTests(TestCase):
         self.assertEqual(member.marital_status, "MARRIED")
         self.assertEqual(member.date_of_birth.isoformat(), "1995-04-03")
         self.assertIs(member.is_baptized, True)
+        self.assertEqual(member.birthplace, "Moshi")
+        self.assertEqual(member.baptism_date.isoformat(), "2002-06-10")
+        self.assertEqual(member.education, "Diploma")
+        self.assertEqual(member.occupation, "Teacher")
+        self.assertEqual(member.workplace, "Example School")
+        self.assertEqual(member.professional_skills, "Teaching")
+        self.assertIs(member.volunteer_interest, True)
         self.assertIs(member.is_confirmed, False)
         self.assertTrue(member.participates_online_only)
         self.assertEqual(member.residence_neighborhood, "Mbuyuni")
@@ -471,6 +481,27 @@ class MemberRegistrationTests(TestCase):
         self.assertContains(self.client.get(queue_url), "No pending approvals")
         self.client.logout()
         self.assertTrue(self.client.login(username=member.user.username, password=self.password))
+
+    def test_registration_validates_church_dates_and_accepts_optional_photo(self):
+        response = self.client.post(self.url, self.payload | {
+            "is_confirmed": "false", "confirmation_date": "2020-01-01",
+        })
+        self.assertContains(response, "Remove this date or change the answer to Yes.")
+        self.assertFalse(Member.objects.exists())
+        image = BytesIO()
+        Image.new("RGB", (32, 32)).save(image, format="PNG")
+        response = self.client.post(self.url, self.payload | {
+            "profile_picture": SimpleUploadedFile("portrait.png", image.getvalue(), "image/png"),
+        })
+        self.assertRedirects(response, reverse("member_registration_complete"))
+        member = Member.objects.get()
+        self.assertTrue(member.user.profile_picture.name.endswith(".png"))
+        with self.settings(DEBUG=True):
+            self.assertEqual(self.client.get(member.user.profile_picture.url).status_code, 404)
+        self.assertEqual(
+            self.client.get(reverse("web_member_profile_picture", args=[member.pk])).status_code,
+            302,
+        )
 
     def test_registration_rejects_future_birth_date(self):
         response = self.client.post(self.url, self.payload | {"date_of_birth": "2999-01-01"})

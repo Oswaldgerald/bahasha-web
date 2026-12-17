@@ -67,6 +67,7 @@
     }
 
     form.noValidate = true;
+    progress.querySelector("progress").max = steps.length;
     progress.hidden = false;
     next.addEventListener("click", advance);
     back.addEventListener("click", () => showStep(current - 1));

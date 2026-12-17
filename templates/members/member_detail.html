@@ -75,8 +75,12 @@
             <div><dt>Gender</dt><dd>{{ member.get_gender_display|default:"Not provided" }}</dd></div>
             <div><dt>Marital Status</dt><dd>{{ member.get_marital_status_display|default:"Not provided" }}</dd></div>
             <div><dt>Date of birth</dt><dd>{{ member.date_of_birth|date:"d M Y"|default:"Not provided" }}</dd></div>
+            <div><dt>Place of birth</dt><dd>{{ member.birthplace|default:"Not provided" }}</dd></div>
             <div><dt>Baptized</dt><dd>{{ member.is_baptized|yesno:"Yes,No,Not recorded" }}</dd></div>
             <div><dt>Confirmed</dt><dd>{{ member.is_confirmed|yesno:"Yes,No,Not recorded" }}</dd></div>
+            {% if member.baptism_date %}<div><dt>Baptism date</dt><dd>{{ member.baptism_date|date:"d M Y" }}</dd></div>{% endif %}
+            {% if member.confirmation_date %}<div><dt>Confirmation date</dt><dd>{{ member.confirmation_date|date:"d M Y" }}</dd></div>{% endif %}
+            <div><dt>Interested in volunteering</dt><dd>{{ member.volunteer_interest|yesno:"Yes,No,Not recorded" }}</dd></div>
             <div><dt>Church</dt><dd>{{ member.church.church_name }}</dd></div>
             <div><dt>Jumuiya</dt><dd>{{ member.jumuiya.name|default:"Not assigned" }}</dd></div>
         </dl>
@@ -137,6 +141,19 @@
         {% if member.residence_house_number %}<div><dt>House number</dt><dd>{{ member.residence_house_number }}</dd></div>{% endif %}
         {% if member.residence_directions %}<div><dt>Directions</dt><dd>{{ member.residence_directions }}</dd></div>{% endif %}
         {% if member.participates_online_only %}<div><dt>Participation</dt><dd>Online only</dd></div>{% endif %}
+    </dl>
+</section>
+
+<section class="card member-details-card">
+    <div class="member-section-heading">
+        <div><h2>Education and Work</h2><p lang="sw">Elimu na kazi</p></div>
+        {% if can_manage_account %}{% include "members/_section_edit.html" with fragment="education-work" label="Edit education and work" label_sw="Hariri elimu na kazi" %}{% endif %}
+    </div>
+    <dl class="member-details-grid">
+        <div><dt>Education</dt><dd>{{ member.education|default:"Not provided" }}</dd></div>
+        <div><dt>Occupation</dt><dd>{{ member.occupation|default:"Not provided" }}</dd></div>
+        <div><dt>Workplace</dt><dd>{{ member.workplace|default:"Not provided" }}</dd></div>
+        <div><dt>Skills or profession</dt><dd>{{ member.professional_skills|default:"Not provided" }}</dd></div>
     </dl>
 </section>
 

@@ -43,7 +43,7 @@ def member_registration(request):
     """Accept an unauthenticated application for staff review."""
     if request.user.is_authenticated:
         return redirect("web_profile")
-    form = MemberRegistrationForm(request.POST if request.method == "POST" else None)
+    form = MemberRegistrationForm(request.POST, request.FILES) if request.method == "POST" else MemberRegistrationForm()
     if request.method == "POST" and form.is_valid():
         try:
             with transaction.atomic():

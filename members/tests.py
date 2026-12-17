@@ -348,6 +348,25 @@ class MemberViewTests(TestCase):
         self.client.force_login(self.other_member.user)
         self.assertEqual(self.client.get(url).status_code, 403)
 
+    def test_member_profile_edit_links_open_matching_form_sections(self):
+        detail_url = reverse("web_member_detail", args=[self.member.pk])
+        edit_url = reverse("web_member_edit", args=[self.member.pk])
+        profile = self.client.get(detail_url)
+        editor = self.client.get(edit_url)
+        for section in ("personal-details", "church-membership", "login-account", "residence"):
+            with self.subTest(section=section):
+                self.assertContains(profile, f'href="{edit_url}#{section}"')
+                self.assertContains(editor, f'id="{section}"')
+
+        response = self.client.post(edit_url, {
+            "username": self.member.user.username, "full_name": self.member.user.full_name,
+            "phone_country_code": "255", "phone_number": "700100022",
+            "bahasha_number": self.member.bahasha_number, "approval_status": "APPROVED",
+            "is_active": "on", "residence_area": "Mbezi",
+        })
+        self.assertRedirects(response, detail_url)
+        self.assertContains(self.client.get(detail_url), "Mbezi")
+
     def test_jumuiya_options_are_limited_to_administrators_church(self):
         own_response = self.client.get(
             reverse("web_member_jumuiya_options"),
@@ -377,7 +396,7 @@ class MemberViewTests(TestCase):
 
         self.assertEqual(own_response.status_code, 200)
         self.assertEqual(own_response["Content-Type"], "image/png")
-        own_response.close()
+        self.assertTrue(b"".join(own_response.streaming_content))
         self.assertEqual(other_response.status_code, 404)
 
 

@@ -2,7 +2,7 @@
     {% csrf_token %}
     {{ form.non_field_errors }}
 
-    <section class="card member-form-section">
+    <section class="card member-form-section" id="personal-details" tabindex="-1">
         {% include "partials/form_section_header.html" with icon="contact-round" title="Personal Details" subtitle="Taarifa binafsi" subtitle_lang="sw" %}
         <div class="member-photo-editor">
             <div class="member-photo-preview" data-member-photo-preview>
@@ -45,7 +45,7 @@
         </div>
     </section>
 
-    <section class="card member-form-section">
+    <section class="card member-form-section" id="login-account" tabindex="-1">
         {% include "partials/form_section_header.html" with icon="key-round" title="Login Account" subtitle="Akaunti ya kuingia" subtitle_lang="sw" %}
         <div class="form-grid member-form-grid">
             {% include "partials/form_field.html" with field=form.username label="Username" label_sw="Jina la mtumiaji" %}
@@ -59,7 +59,7 @@
         </div>
     </section>
 
-    <section class="card member-form-section">
+    <section class="card member-form-section" id="church-membership" tabindex="-1">
         {% include "partials/form_section_header.html" with icon="landmark" title="Church Membership" subtitle="Usharika wa kanisa" subtitle_lang="sw" %}
         <div class="form-grid member-form-grid">
             {% include "partials/form_field.html" with field=form.church label="Church" label_sw="Kanisa" %}
@@ -77,7 +77,7 @@
         </div>
     </section>
 
-    <section class="card member-form-section">
+    <section class="card member-form-section" id="residence" tabindex="-1">
         {% include "partials/form_section_header.html" with icon="map-pin" title="Residence" subtitle="Mahali anapoishi" subtitle_lang="sw" %}
         <div class="form-grid member-form-grid">
             {% include "partials/form_field.html" with field=form.residence_area label="Area" label_sw="Eneo" %}

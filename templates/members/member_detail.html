@@ -8,6 +8,7 @@
 {% block extra_js %}<script src="{% static 'js/members.js' %}" defer></script>{% endblock %}
 
 {% block content %}
+{% url 'web_member_edit' member.id as member_edit_url %}
 <section class="member-profile-header">
     <div class="member-profile-identity">
         <span class="member-profile-initial" aria-hidden="true">
@@ -65,10 +66,7 @@
                 <h2>Member Details</h2>
                 <p>Identity and church placement</p>
             </div>
-            <span class="member-account-state {% if member.is_active %}is-active{% else %}is-inactive{% endif %}">
-                <span aria-hidden="true"></span>
-                {% if member.is_active %}Active account{% else %}Inactive account{% endif %}
-            </span>
+            {% if can_manage_account %}{% include "members/_section_edit.html" with fragment="personal-details" label="Edit details" label_sw="Hariri taarifa" %}{% endif %}
         </div>
         <dl class="member-details-grid">
             <div><dt>Username</dt><dd>{{ member.user.username }}</dd></div>
@@ -83,8 +81,11 @@
             <div><dt>Jumuiya</dt><dd>{{ member.jumuiya.name|default:"Not assigned" }}</dd></div>
         </dl>
         <div class="member-group-memberships">
-            <span>Church Groups</span>
-            <div>
+            <div class="member-section-heading">
+                <div><h2>Church Groups</h2><p lang="sw">Vikundi vya kanisa</p></div>
+                {% if can_manage_account %}{% include "members/_section_edit.html" with fragment="church-membership" label="Edit membership" label_sw="Hariri usharika" %}{% endif %}
+            </div>
+            <div class="member-group-chips">
                 {% for group in member.church_groups.all %}
                     <span class="member-group-chip">{{ group.name }}{% if not group.is_active %} (inactive){% endif %}</span>
                 {% empty %}
@@ -101,7 +102,14 @@
     </section>
 
     <section class="card member-approval-card">
-        <h2>Account Status</h2>
+        <div class="member-section-heading">
+            <div><h2>Account Status</h2><p lang="sw">Hali ya akaunti</p></div>
+            {% if can_manage_account %}{% include "members/_section_edit.html" with fragment="login-account" label="Edit account" label_sw="Hariri akaunti" %}{% endif %}
+        </div>
+        <span class="member-account-state {% if member.is_active %}is-active{% else %}is-inactive{% endif %}">
+            <span aria-hidden="true"></span>
+            {% if member.is_active %}Active account{% else %}Inactive account{% endif %}
+        </span>
         <div class="member-status-line">
             <span class="member-status-icon"><i data-lucide="shield-check" aria-hidden="true"></i></span>
             <div><small>Approval</small><strong>{{ member.get_approval_status_display }}</strong></div>
@@ -117,9 +125,10 @@
     </section>
 </div>
 
-<section class="card member-data-card">
+<section class="card member-details-card">
     <div class="member-section-heading">
-        <div><h2>Residence</h2><p>Mahali anapoishi</p></div>
+        <div><h2>Residence</h2><p lang="sw">Mahali anapoishi</p></div>
+        {% if can_manage_account %}{% include "members/_section_edit.html" with fragment="residence" label="Edit residence" label_sw="Hariri makazi" %}{% endif %}
     </div>
     <dl class="member-details-grid">
         <div><dt>Area</dt><dd>{{ member.residence_area|default:"Not provided" }}</dd></div>
@@ -140,7 +149,7 @@
     </div>
     <div class="member-table-wrap">
         <table class="data-table member-history-table{% if not targets %} is-empty{% endif %}">
-            <thead><tr><th>Category</th><th>Target</th><th>Contributed</th><th>Remaining</th><th>Completion</th></tr></thead>
+            <thead><tr><th>Category</th><th>Target</th><th>Contributed</th><th>Remaining</th><th>Completion</th>{% if can_manage_targets and targets %}<th class="table-actions-heading">Actions</th>{% endif %}</tr></thead>
             <tbody>
                 {% for target in targets %}
                 <tr>
@@ -149,6 +158,7 @@
                     <td>TZS {{ target.contributed_amount|floatformat:2 }}</td>
                     <td>TZS {{ target.remaining_amount|floatformat:2 }}</td>
                     <td><strong>{{ target.completion_percentage|floatformat:2 }}%</strong></td>
+                    {% if can_manage_targets %}<td><div class="table-actions"><a class="icon-action" href="{% url 'web_annual_target_edit' target.pk %}" aria-label="Edit {{ target.category.name }} pledge" title="Edit pledge"><i data-lucide="square-pen" aria-hidden="true"></i></a></div></td>{% endif %}
                 </tr>
                 {% empty %}
                 <tr><td colspan="5" class="empty-state member-empty-state"><strong>No annual targets</strong><span>No targets have been assigned to this member yet.</span></td></tr>
@@ -164,7 +174,7 @@
     </div>
     <div class="member-table-wrap">
         <table class="data-table member-history-table{% if not contributions %} is-empty{% endif %}">
-            <thead><tr><th>Date</th><th>Week</th><th>Category</th><th>Amount</th></tr></thead>
+            <thead><tr><th>Date</th><th>Week</th><th>Category</th><th>Amount</th>{% if can_manage_targets and contributions %}<th class="table-actions-heading">Actions</th>{% endif %}</tr></thead>
             <tbody>
                 {% for contribution in contributions %}
                 <tr>
@@ -172,6 +182,10 @@
                     <td>Week {{ contribution.contribution_week.week_number }}</td>
                     <td>{{ contribution.category.name }}</td>
                     <td><strong>TZS {{ contribution.amount|floatformat:2 }}</strong></td>
+                    {% if can_manage_targets %}<td><div class="table-actions">
+                        {% if contribution.source != "ONLINE_PAYMENT" %}<a class="icon-action" href="{% url 'web_contribution_edit' contribution.pk %}" aria-label="Edit {{ contribution.category.name }} contribution, week {{ contribution.contribution_week.week_number }}" title="Edit contribution"><i data-lucide="square-pen" aria-hidden="true"></i></a>
+                        {% else %}<small>Online payment</small>{% endif %}
+                    </div></td>{% endif %}
                 </tr>
                 {% empty %}
                 <tr><td colspan="4" class="empty-state member-empty-state"><strong>No posted contributions</strong><span>This member does not have any posted transactions yet.</span></td></tr>

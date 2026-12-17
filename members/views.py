@@ -419,7 +419,7 @@ def member_edit(request, member_id):
                 request=request,
             )
             messages.success(request, "Member updated successfully.")
-            return redirect("web_members")
+            return redirect("web_member_detail", member_id=member.pk)
     else:
         form = MemberEditForm(member=member, request_user=request.user)
 

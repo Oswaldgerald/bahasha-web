@@ -20,6 +20,7 @@ urlpatterns = [
     path("dashboard/", dashboard_views.dashboard, name="web_dashboard"),
     # Member Management
     path("members/", member_views.member_list, name="web_members"),
+    path("members/approvals/", member_views.member_approvals, name="web_member_approvals"),
     path("members/create/", member_views.member_create, name="web_member_create"),
     path(
         "members/import-csv/",

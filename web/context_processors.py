@@ -12,6 +12,7 @@ from web.access import (
 PAGE_METADATA = {
     "web_dashboard": ("Dashboard", "layout-dashboard"),
     "web_members": ("Members", "users-round"),
+    "web_member_approvals": ("Member Approvals", "user-check"),
     "web_member_create": ("Add Member", "contact-round"),
     "web_member_edit": ("Edit Member", "settings"),
     "web_member_detail": ("Member Profile", "contact-round"),

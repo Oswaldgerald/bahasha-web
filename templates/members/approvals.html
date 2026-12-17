@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load static pagination_tags %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/members.css' %}">{% endblock %}
+{% block extra_js %}<script src="{% static 'js/members.js' %}" defer></script>{% endblock %}
+
+{% block content %}
+<div class="list-toolbar">
+    <p>{{ pending.paginator.count }} awaiting review <span class="field-translation" lang="sw">Wanasubiri idhini</span></p>
+    <a class="btn-secondary" href="{% url 'web_members' %}"><i data-lucide="users-round" aria-hidden="true"></i> All Members</a>
+</div>
+<section class="card list-table-card" aria-label="Pending member approvals">
+    <div class="table-scroll">
+        <table class="data-table list-table responsive-table{% if not pending %} is-empty{% endif %}">
+            <thead><tr><th>Member</th><th>Phone</th><th>Church</th><th>Submitted</th><th class="table-actions-heading">Actions</th></tr></thead>
+            <tbody>
+                {% for member in pending %}
+                <tr>
+                    <td data-label="Member" class="table-primary"><strong><a href="{% url 'web_member_detail' member.id %}">{{ member.user.full_name }}</a></strong><small>{{ member.user.username }}</small></td>
+                    <td data-label="Phone">{{ member.user.phone_number }}</td>
+                    <td data-label="Church">{{ member.church.church_name }}</td>
+                    <td data-label="Submitted">{{ member.created_at|date:"d M Y, H:i" }}</td>
+                    <td data-label="Actions"><div class="table-actions">
+                        <a class="icon-action" href="{% url 'web_member_detail' member.id %}" title="Review member" aria-label="Review {{ member.user.full_name }}"><i data-lucide="eye" aria-hidden="true"></i></a>
+                        {% if member.can_manage_account %}{% include "members/_approval_actions.html" with from_approvals=True %}{% endif %}
+                    </div></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="table-empty"><strong>No pending approvals</strong><span lang="sw">Hakuna maombi yanayosubiri idhini</span></td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% render_pagination pending %}
+</section>
+{% endblock %}

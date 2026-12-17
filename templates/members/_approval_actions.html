@@ -1,0 +1,14 @@
+<form method="post" action="{% url 'web_member_approve' member.id %}" class="inline-form">
+    {% csrf_token %}
+    {% if from_approvals %}<input type="hidden" name="from_approvals" value="1">{% endif %}
+    <button type="submit" class="member-action member-action-approve">
+        <i data-lucide="check" aria-hidden="true"></i><span>Approve</span>
+    </button>
+</form>
+<form method="post" action="{% url 'web_member_reject' member.id %}" class="inline-form">
+    {% csrf_token %}
+    {% if from_approvals %}<input type="hidden" name="from_approvals" value="1">{% endif %}
+    <button type="submit" class="member-action member-action-reject" data-confirm-rejection="{{ member.user.full_name }}">
+        <i data-lucide="x" aria-hidden="true"></i><span>Reject</span>
+    </button>
+</form>

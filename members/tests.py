@@ -334,6 +334,20 @@ class MemberViewTests(TestCase):
         self.assertNotContains(list_response, self.other_member.user.full_name)
         self.assertEqual(detail_response.status_code, 404)
 
+    def test_approvals_queue_is_church_scoped_and_pending_only(self):
+        url = reverse("web_member_approvals")
+        response = self.client.get(url)
+        self.assertContains(response, self.member.user.full_name)
+        self.assertNotContains(response, self.other_member.user.full_name)
+        reject_url = reverse("web_member_reject", args=[self.member.pk])
+        self.assertEqual(self.client.get(reject_url).status_code, 405)
+        self.assertRedirects(self.client.post(reject_url, {"from_approvals": "1"}), url)
+        self.assertContains(self.client.get(url), "No pending approvals")
+        self.member.refresh_from_db()
+        self.assertEqual(self.member.approval_status, "REJECTED")
+        self.client.force_login(self.other_member.user)
+        self.assertEqual(self.client.get(url).status_code, 403)
+
     def test_jumuiya_options_are_limited_to_administrators_church(self):
         own_response = self.client.get(
             reverse("web_member_jumuiya_options"),
@@ -425,10 +439,17 @@ class MemberRegistrationTests(TestCase):
             phone_number="+255712300879", role="ADMIN", church=self.church,
         )
         self.client.force_login(staff)
-        self.assertRedirects(
-            self.client.post(reverse("web_member_approve", args=[member.pk])),
-            reverse("web_members"),
+        queue_url = reverse("web_member_approvals")
+        approve_url = reverse("web_member_approve", args=[member.pk])
+        self.assertContains(self.client.get(queue_url), approve_url)
+        self.assertContains(
+            self.client.get(reverse("web_member_detail", args=[member.pk])), approve_url,
         )
+        self.assertRedirects(
+            self.client.post(approve_url, {"from_approvals": "1"}),
+            queue_url,
+        )
+        self.assertContains(self.client.get(queue_url), "No pending approvals")
         self.client.logout()
         self.assertTrue(self.client.login(username=member.user.username, password=self.password))
 

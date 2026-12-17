@@ -157,6 +157,18 @@ def member_list(request):
     )
 
 
+@member_management_required
+def member_approvals(request):
+    """Show pending applications in the current church workspace."""
+    pending = member_queryset_for_user(request.user).filter(
+        approval_status="PENDING",
+    ).order_by("-created_at", "-pk")
+    page = paginate_queryset(request, pending)
+    for member in page:
+        member.can_manage_account = can_manage_member_account(request.user, member.user)
+    return render(request, "members/approvals.html", {"pending": page})
+
+
 def member_queryset_for_user(user):
     """Build the optimized, church-scoped queryset shared by member views."""
 
@@ -276,7 +288,7 @@ def approve_member(request, member_id):
 
     messages.success(request, f"{member.user.full_name} approved successfully.")
 
-    return redirect("web_members")
+    return redirect("web_member_approvals" if request.POST.get("from_approvals") == "1" else "web_members")
 
 
 @member_management_required
@@ -298,7 +310,7 @@ def reject_member(request, member_id):
 
     messages.success(request, f"{member.user.full_name} rejected.")
 
-    return redirect("web_members")
+    return redirect("web_member_approvals" if request.POST.get("from_approvals") == "1" else "web_members")
 
 
 @member_management_required

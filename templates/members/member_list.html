@@ -48,10 +48,10 @@
         <span class="member-summary-icon summary-approved"><i data-lucide="user-check" aria-hidden="true"></i></span>
         <span><small>Approved</small><strong>{{ summary.approved }}</strong></span>
     </div>
-    <div class="member-summary-item">
+    <a class="member-summary-item member-approvals-link" href="{% url 'web_member_approvals' %}">
         <span class="member-summary-icon summary-pending"><i data-lucide="clock" aria-hidden="true"></i></span>
         <span><small>Pending Review</small><strong>{{ summary.pending }}</strong></span>
-    </div>
+    </a>
     <div class="member-summary-item">
         <span class="member-summary-icon summary-inactive"><i data-lucide="user-x" aria-hidden="true"></i></span>
         <span><small>Inactive</small><strong>{{ summary.inactive }}</strong></span>
@@ -146,20 +146,7 @@
                     <td data-label="Actions">
                         <div class="table-actions">
                             {% if member.can_manage_account and member.approval_status == "PENDING" %}
-                                <form method="post" action="{% url 'web_member_approve' member.id %}" class="inline-form">
-                                    {% csrf_token %}
-                                    <button type="submit" class="member-action member-action-approve" title="Approve member">
-                                        <i data-lucide="check" aria-hidden="true"></i>
-                                        <span>Approve</span>
-                                    </button>
-                                </form>
-                                <form method="post" action="{% url 'web_member_reject' member.id %}" class="inline-form">
-                                    {% csrf_token %}
-                                    <button type="submit" class="member-action member-action-reject" title="Reject member" data-confirm-rejection="{{ member.user.full_name }}">
-                                        <i data-lucide="x" aria-hidden="true"></i>
-                                        <span>Reject</span>
-                                    </button>
-                                </form>
+                                {% include "members/_approval_actions.html" %}
                             {% else %}
                                 <a href="{% url 'web_member_detail' member.id %}" class="icon-action" title="View member" aria-label="View {{ member.user.full_name }}">
                                     <i data-lucide="eye" aria-hidden="true"></i>

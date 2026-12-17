@@ -5,6 +5,8 @@
 <link rel="stylesheet" href="{% static 'css/members.css' %}">
 {% endblock %}
 
+{% block extra_js %}<script src="{% static 'js/members.js' %}" defer></script>{% endblock %}
+
 {% block content %}
 <section class="member-profile-header">
     <div class="member-profile-identity">
@@ -24,6 +26,9 @@
         </div>
     </div>
     <div class="member-profile-actions">
+        {% if can_manage_account and member.approval_status == "PENDING" %}
+        {% include "members/_approval_actions.html" with from_approvals=True %}
+        {% endif %}
         <a href="{% url 'web_members' %}" class="btn-secondary">
             <i data-lucide="arrow-left" aria-hidden="true"></i>
             <span>Members</span>

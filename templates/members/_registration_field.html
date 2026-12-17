@@ -1,4 +1,4 @@
-<div class="auth-field">
+<div class="auth-field"{% if show_when_yes %} data-show-when-yes="{{ show_when_yes }}"{% endif %}>
     <label id="{{ field.id_for_label }}_label" for="{{ field.id_for_label }}">
         {{ label }}{% if not field.field.required %} <span class="auth-registration-optional">Optional</span>{% endif %}
         <span class="auth-registration-translation" lang="sw">{{ label_sw }}</span>

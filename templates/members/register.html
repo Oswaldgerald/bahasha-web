@@ -42,9 +42,9 @@
         {% endif %}
         <div class="auth-registration-grid">
             {% include "members/_registration_field.html" with field=form.is_baptized label="Baptized" label_sw="Ubatizo" %}
-            {% include "members/_registration_field.html" with field=form.baptism_date label="Baptism Date" label_sw="Tarehe ya ubatizo" %}
+            {% include "members/_registration_field.html" with field=form.baptism_date label="Baptism Date" label_sw="Tarehe ya ubatizo" show_when_yes="is_baptized" %}
             {% include "members/_registration_field.html" with field=form.is_confirmed label="Confirmed" label_sw="Kipaimara" %}
-            {% include "members/_registration_field.html" with field=form.confirmation_date label="Confirmation Date" label_sw="Tarehe ya kipaimara" %}
+            {% include "members/_registration_field.html" with field=form.confirmation_date label="Confirmation Date" label_sw="Tarehe ya kipaimara" show_when_yes="is_confirmed" %}
         </div>
         {% include "members/_registration_field.html" with field=form.volunteer_interest label="Interested in Volunteering?" label_sw="Ungependa kujitolea kanisani?" %}
         <label class="auth-checkbox auth-registration-checkbox" for="{{ form.participates_online_only.id_for_label }}">
@@ -54,7 +54,7 @@
         {{ form.participates_online_only.errors }}
         </fieldset>
 
-        <fieldset class="auth-registration-section" data-registration-step>
+        <fieldset class="auth-registration-section" data-registration-step data-optional-step>
         <legend class="auth-registration-title">Education details <span lang="sw">Taarifa za elimu na kazi</span></legend>
         <div class="auth-registration-grid">
             {% include "members/_registration_field.html" with field=form.education label="Education" label_sw="Elimu" %}
@@ -97,6 +97,7 @@
         <div class="auth-registration-actions">
             <a class="btn-secondary" href="{% url 'login' %}" data-registration-exit><span>Back to sign in <small lang="sw">Rudi kuingia</small></span></a>
             <button type="button" class="btn-secondary" data-registration-back hidden><i data-lucide="arrow-left" aria-hidden="true"></i><span>Back <small lang="sw">Rudi</small></span></button>
+            <button type="button" class="btn-secondary" data-registration-skip hidden><span>Skip <small lang="sw">Ruka</small></span></button>
             <button type="button" class="btn-primary" data-registration-next hidden><span>Continue <small lang="sw">Endelea</small></span><i data-lucide="arrow-right" aria-hidden="true"></i></button>
             <button type="submit" class="btn-primary" data-registration-submit><i data-lucide="user-plus" aria-hidden="true"></i><span>Submit registration <small lang="sw">Tuma ombi</small></span></button>
         </div>

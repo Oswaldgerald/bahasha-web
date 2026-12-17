@@ -8,6 +8,7 @@
     const statusSw = form.querySelector("[data-registration-status-sw]");
     const back = form.querySelector("[data-registration-back]");
     const next = form.querySelector("[data-registration-next]");
+    const skip = form.querySelector("[data-registration-skip]");
     const submit = form.querySelector("[data-registration-submit]");
     const exit = form.querySelector("[data-registration-exit]");
     const note = form.querySelector("[data-registration-note]");
@@ -22,6 +23,7 @@
         back.hidden = index === 0;
         exit.hidden = index !== 0;
         next.hidden = last;
+        skip.hidden = !steps[index].hasAttribute("data-optional-step");
         submit.hidden = !last;
         note.hidden = !last;
         status.textContent = `Step ${index + 1} of ${steps.length}`;
@@ -66,10 +68,28 @@
         );
     }
 
+    form.querySelectorAll("[data-show-when-yes]").forEach((container) => {
+        const answer = form.elements[container.dataset.showWhenYes];
+        const date = container.querySelector("input");
+        const update = (showError = false) => {
+            const visible = answer.value === "true" || showError;
+            container.hidden = !visible;
+            date.disabled = !visible;
+        };
+        update(Boolean(container.querySelector(".errorlist")));
+        answer.addEventListener("change", () => update());
+    });
+
     form.noValidate = true;
     progress.querySelector("progress").max = steps.length;
     progress.hidden = false;
     next.addEventListener("click", advance);
+    skip.addEventListener("click", () => {
+        const step = steps[current];
+        if (!step.hasAttribute("data-optional-step")) return;
+        for (const field of step.querySelectorAll("input")) field.value = "";
+        advance();
+    });
     back.addEventListener("click", () => showStep(current - 1));
     password.addEventListener("input", checkPasswords);
     confirmation.addEventListener("input", checkPasswords);

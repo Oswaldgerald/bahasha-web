@@ -424,6 +424,20 @@ class MemberRegistrationTests(TestCase):
         self.assertTrue(response.context["form"].fields["church"].disabled)
         self.assertEqual(response.context["form"]["church"].value(), self.church.pk)
         self.assertNotContains(response, self.inactive_church.church_name)
+        self.assertNotContains(response, 'name="church"')
+        self.assertNotContains(response, self.church.church_name)
+        html = response.content.decode()
+        headings = ("Personal details", "Church information", "Education details", "Residence", "Login details")
+        positions = [html.index(f'class="auth-registration-title">{heading} <') for heading in headings]
+        self.assertEqual(positions, sorted(positions))
+
+    def test_registration_shows_church_choice_for_multiple_active_churches(self):
+        self.inactive_church.is_active = True
+        self.inactive_church.save(update_fields=["is_active"])
+        response = self.client.get(self.url)
+        self.assertContains(response, 'name="church"')
+        self.assertContains(response, self.church.church_name)
+        self.assertContains(response, self.inactive_church.church_name)
 
     def test_application_ignores_staff_fields_and_requires_approval_to_sign_in(self):
         response = self.client.post(self.url, self.payload | {

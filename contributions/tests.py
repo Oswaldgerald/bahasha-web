@@ -132,8 +132,8 @@ class ContributionServiceTests(TestCase):
         self.client.force_login(self.admin)
 
         response = self.client.post(
-            reverse("web_contribution_create"),
-            {
+            reverse("web-api-v1:contribution_create"),
+            {"fields": {
                 "church": self.church.id,
                 "member": self.member.id,
                 "financial_year": self.financial_year.id,
@@ -143,10 +143,11 @@ class ContributionServiceTests(TestCase):
                 "contribution_date": self.week.sunday_date.isoformat(),
                 "status": "POSTED",
                 "remarks": "Web entry test",
-            },
+            }},
+            content_type="application/json",
         )
 
-        self.assertRedirects(response, reverse("web_contributions"))
+        self.assertEqual(response.status_code, 201, response.content)
         contribution = Contribution.objects.get(reference_number__startswith="MANUAL-")
         self.assertEqual(contribution.source, "MANUAL_ENTRY")
         self.assertEqual(contribution.bahasha_number, self.member.bahasha_number)
@@ -159,19 +160,16 @@ class ContributionServiceTests(TestCase):
         response = self.client.get(reverse("web_contributions"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'aria-label="Contributions workspace"')
-        self.assertContains(response, "Record payment")
-        self.assertContains(response, "Upload Excel")
-        self.assertContains(response, "Upload history")
+        self.assertContains(response, 'data-mode="records"')
+        self.assertContains(response, reverse("web-api-v1:contribution_records"))
         self.assertNotContains(response, 'id="nav-uploads"')
 
     def test_manual_entry_can_be_submitted_from_contribution_workspace(self):
         self.client.force_login(self.admin)
 
         response = self.client.post(
-            reverse("web_contributions"),
-            {
-                "entry_mode": "manual",
+            reverse("web-api-v1:contribution_create"),
+            {"fields": {
                 "church": self.church.id,
                 "member": self.member.id,
                 "financial_year": self.financial_year.id,
@@ -181,13 +179,12 @@ class ContributionServiceTests(TestCase):
                 "contribution_date": self.week.sunday_date.isoformat(),
                 "status": "POSTED",
                 "remarks": "Unified workspace entry",
-            },
+            }},
+            content_type="application/json",
         )
 
-        self.assertRedirects(
-            response,
-            f"{reverse('web_contributions')}?tab=records",
-        )
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()["redirect"], f"{reverse('web_contributions')}?tab=records")
         contribution = Contribution.objects.get(
             remarks="Unified workspace entry",
         )
@@ -202,9 +199,8 @@ class ContributionServiceTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'name="entry_mode" value="upload"')
-        self.assertContains(response, 'data-contribution-file-input="true"')
-        self.assertContains(response, "Drop your Excel file here")
+        self.assertContains(response, 'data-mode="upload"')
+        self.assertContains(response, reverse("web-api-v1:upload_form"))
 
     def test_workspace_filters_contributions_by_category(self):
         first_contribution = self.contribution(
@@ -225,16 +221,37 @@ class ContributionServiceTests(TestCase):
         self.client.force_login(self.admin)
 
         response = self.client.get(
-            reverse("web_contributions"),
+            reverse("web-api-v1:contribution_records"),
             {"tab": "records", "category": other_category.id},
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context["contributions"].paginator.count, 1)
-        self.assertEqual(
-            response.context["contributions"][0].reference_number,
-            "FILTER-SECOND",
-        )
-        self.assertContains(response, 'name="contribution_week"')
-        self.assertContains(response, 'name="category"')
-        self.assertContains(response, 'name="status"')
+        data = response.json()
+        self.assertEqual(data["count"], 1)
+        self.assertEqual(data["items"][0]["reference"], "FILTER-SECOND")
+        self.assertTrue({"contribution_week", "category", "status"} <= data["fields"].keys())
+
+    def test_edit_recalculates_target_and_blocks_online_payment_changes(self):
+        manual = save_contribution(self.contribution(amount="125.00"))
+        online = self.contribution(amount="70.00", reference="MOBILE-PAYMENT")
+        online.source = "ONLINE_PAYMENT"
+        save_contribution(online)
+        self.client.force_login(self.admin)
+        fields = {"member": self.member.pk, "financial_year": self.financial_year.pk,
+                  "contribution_week": self.week.pk, "category": self.category.pk, "amount": "225.00",
+                  "contribution_date": self.week.sunday_date.isoformat(), "status": "POSTED"}
+        for item, expected in ((manual, 200), (online, 409)):
+            response = self.client.post(reverse("web-api-v1:contribution_update", args=[item.pk]),
+                                        {"fields": fields}, content_type="application/json")
+            self.assertEqual(response.status_code, expected, response.content)
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.contributed_amount, Decimal("295.00"))
+        rows = self.client.get(reverse("web-api-v1:contribution_records")).json()["items"]
+        self.assertIsNone(next(row for row in rows if row["id"] == online.pk)["edit_url"])
+
+    def test_malformed_period_filter_never_returns_unfiltered_records(self):
+        save_contribution(self.contribution())
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("web-api-v1:contribution_records"), {"financial_year": "invalid"})
+        self.assertEqual(response.json()["items"], [])
+        self.assertIn("financial_year", response.json()["filter_errors"])

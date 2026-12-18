@@ -66,7 +66,7 @@ class ContributionFilterForm(forms.Form):
         financial_year_id = (
             self.data.get("financial_year") if self.is_bound else None
         )
-        if financial_year_id:
+        if financial_year_id and str(financial_year_id).isascii() and str(financial_year_id).isdecimal() and len(str(financial_year_id)) < 19:
             weeks = weeks.filter(financial_year_id=financial_year_id)
 
         self.fields["financial_year"].queryset = years

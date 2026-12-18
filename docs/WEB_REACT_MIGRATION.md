@@ -7,7 +7,7 @@ same origin. Keep the Flutter bearer-token API at `/api/v1/` unchanged.
 ## Current state and migration order
 
 These are browser workflows, not one migration per template. API paths below
-are relative to `/web-api/v1/`. Phases 1 through 5 are implemented;
+are relative to `/web-api/v1/`. Phases 1 through 6 are implemented;
 later contracts are proposed.
 
 | Phase | Module | Current state | Django API needed |
@@ -17,7 +17,7 @@ later contracts are proposed.
 | 3 | Church configuration | React Church Settings, workspace selection, Church Groups, and Jumuiya | `configuration/churches/`, `configuration/groups/`, and `configuration/jumuiya/` directories and writes; each has create/edit form options. `POST configuration/workspace/` changes the superuser's browser workspace. |
 | 4 | Users and accounts | React user directory, multi-role forms, account actions, self-profile/photos, password change, and public recovery | `accounts/users/` and its form/action endpoints; `accounts/session/`, `accounts/profile/`, `accounts/password/`, and `accounts/recovery/` |
 | 5 | Finance setup | React categories, financial years, contribution weeks, and annual targets | `finance-setup/{kind}/` directories and writes, scoped form options, `finance-setup/weeks/generate/` and week actions. Django calculates pledge totals and balances. |
-| 6 | Contributions and Excel | Django contribution tabs, manual entry/edit, upload preview/history, and approval | Filtered contribution list and edit endpoints; multipart upload, row validation results, and explicit approval/posting |
+| 6 | Contributions and Excel | React contribution tabs, manual entry/edit, upload history, and batch preview | `contributions/` for filtered records and manual entry; scoped form options; `contributions/uploads/` for multipart validation and history; batch detail and POST approval |
 | 7 | Reports, notifications, and audit | Django contribution summary, member statements, weekly collection, notification list/compose, and audit log | Filtered report data and print views, scoped notification list/create, and paginated audit data |
 | 8 | Public auth cleanup | Sign-in, registration, and recovery are React. Registration confirmation still uses Django templates. | Move the registration confirmation UI to React. Integrate the two existing browser endpoints into the versioned contract when their consumers can move together. |
 
@@ -61,4 +61,6 @@ workspace inheritance rules. Accounts use existing Django forms and targeted
 staff reset emails. Public recovery retains Django's session-bound reset
 verification. Finance setup keeps active/current weeks at the top before
 pagination and computes annual pledges from each financial year's Sundays.
-Next: contributions and Excel.
+The contribution workspace separates workbook validation from approval and
+keeps posted online payments out of the web editor. Next: reports,
+notifications, and audit.

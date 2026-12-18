@@ -266,3 +266,13 @@
         display: none !important;
     }
 }
+.contribution-react-panel {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+}
+
+.contribution-react-panel td,
+.contribution-react-panel dd {
+    overflow-wrap: anywhere;
+}

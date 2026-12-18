@@ -1,6 +1,7 @@
 """Transactional contribution persistence and annual-target synchronization."""
 
 from decimal import Decimal
+from uuid import uuid4
 
 from django.db import transaction
 from django.db.models import Sum
@@ -8,6 +9,16 @@ from django.db.models import Sum
 from annual_targets.models import MemberAnnualTarget
 
 from .models import Contribution
+
+
+def save_manual_contribution(form, user, previous_key=None):
+    """Assign manual-entry metadata and save through target synchronization."""
+    contribution = form.save(commit=False)
+    if contribution._state.adding:
+        contribution.reference_number = f"MANUAL-{uuid4().hex[:10].upper()}"
+        contribution.source = "MANUAL_ENTRY"
+        contribution.posted_by = user
+    return save_contribution(contribution, previous_key)
 
 
 def contribution_target_key(contribution):

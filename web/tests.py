@@ -150,10 +150,8 @@ class ExcelApprovalTests(TestCase):
         response = self.client.get(reverse("web_excel_upload_create"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'data-contribution-file-input="true"')
-        self.assertContains(response, "Drop your Excel file here")
-        self.assertContains(response, "Buruta faili hapa")
-        self.assertContains(response, "Maximum 5 MB")
+        self.assertContains(response, 'data-mode="upload"')
+        self.assertContains(response, reverse("web-api-v1:upload_form"))
 
     def test_contribution_upload_form_rejects_non_xlsx_file(self):
         form = ExcelUploadForm(
@@ -355,11 +353,10 @@ class WebAccessControlTests(TestCase):
         workspace_url = reverse("web_church_workspace_update")
         self.assertEqual(self.client.get(workspace_url).status_code, 405)
         self.assertRedirects(self.client.post(workspace_url, {"church": self.church.pk}), settings_url)
-        response = self.client.get(reverse("web_contribution_create"))
-        form = response.context["form"]
-        self.assertTrue(form.fields["church"].disabled)
-        self.assertEqual(form.initial["church"], self.church.pk)
-        self.assertFalse(form.fields["financial_year"].queryset.exists())
+        fields = self.client.get(reverse("web-api-v1:contribution_create_form")).json()["fields"]
+        self.assertTrue(fields["church"]["disabled"])
+        self.assertEqual(fields["church"]["value"], str(self.church.pk))
+        self.assertFalse(any(value for value, label in fields["financial_year"]["choices"]))
         years_url = reverse("web-api-v1:finance_directory", args=["financial-years"])
         self.assertEqual(self.client.get(years_url).json()["count"], 0)
         response = self.client.post(years_url, {"fields": {
@@ -384,8 +381,7 @@ class WebAccessControlTests(TestCase):
         session["workspace_church_id"] = inactive_church.pk
         session.save()
         routes = (
-            "web_contribution_create",
-            "web_excel_upload_create", "web_notification_create",
+            "web_notification_create",
         )
         for route in routes:
             with self.subTest(route=route):
@@ -403,6 +399,10 @@ class WebAccessControlTests(TestCase):
             self.assertEqual(field["value"], str(self.church.pk))
         for kind in ("categories", "financial-years", "weeks", "annual-targets"):
             field = self.client.get(reverse("web-api-v1:finance_create_form", args=[kind])).json()["fields"]["church"]
+            self.assertTrue(field["disabled"])
+            self.assertEqual(field["value"], str(self.church.pk))
+        for name in ("contribution_create_form", "upload_form"):
+            field = self.client.get(reverse(f"web-api-v1:{name}")).json()["fields"]["church"]
             self.assertTrue(field["disabled"])
             self.assertEqual(field["value"], str(self.church.pk))
         self.assertNotIn("workspace_church_id", self.client.session)

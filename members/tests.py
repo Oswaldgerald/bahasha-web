@@ -546,6 +546,11 @@ class MemberRegistrationTests(TestCase):
         self.assertContains(response, self.church.church_name)
         self.assertContains(response, self.inactive_church.church_name)
 
+    def test_registration_displays_not_married_with_existing_choice_value(self):
+        config = self.client.get(self.url).context["registration_data"]
+        self.assertIn(["SINGLE", "Not Married"], config["choices"]["marital_status"])
+        self.assertNotIn(["SINGLE", "Single"], config["choices"]["marital_status"])
+
     def test_public_jumuiya_choices_include_only_active_communities_of_active_churches(self):
         local = Jumuiya.objects.create(church=self.church, name="St Monica")
         Jumuiya.objects.create(church=self.church, name="Closed community", is_active=False)
@@ -737,7 +742,7 @@ class MemberCsvTests(TestCase):
         uploaded_file = self.csv_file(
             [
                 "Imported Member,0712345678,imported@example.com,CSV-001,"
-                "St CSV,CSV-B-001,Female,Married,Adult,Approved,Yes"
+                "St CSV,CSV-B-001,Female,Not Married,Adult,Approved,Yes"
             ]
         )
 
@@ -750,6 +755,8 @@ class MemberCsvTests(TestCase):
         self.assertTrue(member.user.username.startswith("member_csv_b_001"))
         self.assertFalse(member.user.has_usable_password())
         self.assertEqual(member.jumuiya, self.jumuiya)
+        self.assertEqual(member.marital_status, "SINGLE")
+        self.assertEqual(member.get_marital_status_display(), "Not Married")
         self.assertFalse(member.church_groups.exists())
 
     def test_csv_import_rolls_back_every_row_when_one_row_is_invalid(self):

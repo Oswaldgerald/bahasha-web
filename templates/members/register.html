@@ -3,16 +3,20 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#1c3d66">
     <title>Member Registration | Bahasha</title>
+    <link rel="preload" href="{% static 'fonts/inter-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
     <link rel="stylesheet" href="{% static 'css/base.css' %}">
     <link rel="stylesheet" href="{% static 'vendor/choices/choices.min.css' %}">
-    <link rel="stylesheet" href="{% static 'css/auth.css' %}">
     <link rel="stylesheet" href="{% static 'css/date-field.css' %}">
+    <link rel="stylesheet" href="{% static 'css/registration.css' %}">
+    <link rel="stylesheet" href="{% static 'css/registration-fields.css' %}">
     <script src="{% static 'vendor/choices/choices.min.js' %}" defer></script>
     <script src="{% static 'frontend/registration.js' %}" defer></script>
 </head>
-<body class="auth-page auth-registration-page">
+<body class="auth-registration-page">
     {{ registration_data|json_script:"registration-data" }}
     <div id="react-registration"></div>
     <noscript>Enable JavaScript to register with Bahasha.</noscript>

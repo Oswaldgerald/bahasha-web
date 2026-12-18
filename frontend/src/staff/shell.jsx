@@ -7,6 +7,8 @@ import {
     UserCheck, UserRound, UsersRound,
 } from "lucide-react";
 
+const flash = Array.from(document.querySelector("#staff-messages")?.content.children ?? []);
+
 const icons = {
     bell: Bell, "calendar-cog": CalendarCog, "calendar-days": CalendarDays,
     "calendar-range": CalendarRange, "chart-no-axes-combined": ChartNoAxesCombined,
@@ -199,6 +201,11 @@ export function StaffShell({session, page, children}) {
                 </div>
                 <AccountMenu user={session.user} urls={session.urls} />
             </header>
+            {flash.length > 0 && <div className="flash-stack" role="status">
+                {flash.map((message, index) => <div key={index} className={`flash-message ${message.dataset.tags || "info"}`}>
+                    {message.textContent}
+                </div>)}
+            </div>}
             <main className="page-content">{children}</main>
             <footer className="site-footer">
                 <div className="footer-brand">

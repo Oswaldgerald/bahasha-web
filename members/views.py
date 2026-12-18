@@ -1,7 +1,7 @@
 from .models import Member
 
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, models, transaction
 from django.http import HttpResponse, JsonResponse
 from django.middleware.csrf import get_token
@@ -18,10 +18,13 @@ from churches.models import ChurchGroup
 from contributions.models import Contribution
 from jumuiya.models import Jumuiya
 from users.profile_pictures import profile_picture_response
-from members.services import (
-    approve_member as approve_member_record,
-    reject_member as reject_member_record,
+from members.access import (
+    can_manage_member_account,
+    manageable_member_for_user,
+    member_queryset_for_user,
+    require_member_csv_access,
 )
+from members.services import MemberAlreadyReviewed, review_member
 from .csv_io import (
     MemberCsvError,
     MemberCsvImportError,
@@ -29,17 +32,11 @@ from .csv_io import (
     write_members_csv,
 )
 from .forms import MemberCreateForm, MemberCsvUploadForm, MemberEditForm, MemberRegistrationForm
-from web.pagination import paginate_queryset
 from web.access import (
-    CHURCH_ADMIN_ROLES,
     FINANCE_MANAGEMENT_ROLES,
-    STAFF_DASHBOARD_ROLES,
     member_management_required,
     scope_queryset_to_church,
 )
-
-
-MEMBER_CSV_ROLES = {"ADMIN", "MAIN_PASTOR"}
 
 
 @never_cache
@@ -104,33 +101,6 @@ def member_registration_complete(request):
     return render(request, "members/registration_complete.html")
 
 
-def require_member_csv_access(user):
-    """Reject CSV operations for roles that cannot manage member records."""
-
-    if not user.is_superuser and user.system_roles.isdisjoint(MEMBER_CSV_ROLES):
-        raise PermissionDenied("You do not have permission to exchange member data.")
-
-
-def can_manage_member_account(user, account):
-    """Check whether the actor can change a linked membership account."""
-    return user.is_superuser or not (
-        account.is_superuser
-        or account.is_staff
-        or (
-            not account.system_roles.isdisjoint(STAFF_DASHBOARD_ROLES)
-            and user.system_roles.isdisjoint(CHURCH_ADMIN_ROLES)
-        )
-    )
-
-
-def manageable_member_for_user(user, member_id):
-    """Protect accounts with staff privileges from lower-role membership edits."""
-    member = get_object_or_404(member_queryset_for_user(user), id=member_id)
-    if not can_manage_member_account(user, member.user):
-        raise PermissionDenied("You do not have permission to change this member account.")
-    return member
-
-
 @member_management_required
 def member_card(request, member_id):
     """Render a compact member card used by list and detail interfaces."""
@@ -140,78 +110,18 @@ def member_card(request, member_id):
     return render(request, "members/card.html", {"member": member})
 
 
+@never_cache
 @member_management_required
 def member_list(request):
-    """List and filter members within the user's authorized church scope."""
-
-    members = Member.objects.select_related(
-        "user", "church", "jumuiya"
-    ).prefetch_related("church_groups")
-    members = scope_queryset_to_church(members, request.user)
-
-    summary = members.aggregate(
-        total=models.Count("id"),
-        approved=models.Count("id", filter=models.Q(approval_status="APPROVED")),
-        pending=models.Count("id", filter=models.Q(approval_status="PENDING")),
-        inactive=models.Count("id", filter=models.Q(is_active=False)),
-    )
-
-    query = request.GET.get("q", "").strip()
-    approval_status = request.GET.get("approval_status", "").strip()
-    activity_status = request.GET.get("activity_status", "").strip()
-
-    if query:
-        members = members.filter(
-            models.Q(user__full_name__icontains=query)
-            | models.Q(user__phone_number__icontains=query)
-            | models.Q(user__username__icontains=query)
-            | models.Q(bahasha_number__icontains=query)
-        )
-    if approval_status in dict(Member.APPROVAL_STATUS):
-        members = members.filter(approval_status=approval_status)
-    if activity_status == "active":
-        members = members.filter(is_active=True)
-    elif activity_status == "inactive":
-        members = members.filter(is_active=False)
-
-    page = paginate_queryset(request, members, per_page=25)
-    for member in page:
-        member.can_manage_account = can_manage_member_account(request.user, member.user)
-
-    return render(
-        request,
-        "members/member_list.html",
-        {
-            "members": page,
-            "summary": summary,
-            "filters": {
-                "q": query,
-                "approval_status": approval_status,
-                "activity_status": activity_status,
-            },
-        },
-    )
+    """Host the React member directory."""
+    return render(request, "members/react.html")
 
 
+@never_cache
 @member_management_required
 def member_approvals(request):
-    """Show pending applications in the current church workspace."""
-    pending = member_queryset_for_user(request.user).filter(
-        approval_status="PENDING",
-    ).order_by("-created_at", "-pk")
-    page = paginate_queryset(request, pending)
-    for member in page:
-        member.can_manage_account = can_manage_member_account(request.user, member.user)
-    return render(request, "members/approvals.html", {"pending": page})
-
-
-def member_queryset_for_user(user):
-    """Build the optimized, church-scoped queryset shared by member views."""
-
-    queryset = Member.objects.select_related(
-        "user", "church", "jumuiya"
-    ).prefetch_related("church_groups")
-    return scope_queryset_to_church(queryset, user)
+    """Host the React member approval queue."""
+    return render(request, "members/react.html", {"approval_queue": True})
 
 
 @member_management_required
@@ -310,19 +220,12 @@ def member_jumuiya_options(request):
 def approve_member(request, member_id):
     """Approve a pending member and record the administrative action."""
 
-    member = manageable_member_for_user(request.user, member_id)
-    approve_member_record(member)
-    create_audit_log(
-        user=request.user,
-        church=member.church,
-        action="MEMBER_APPROVED",
-        description=f"Approved member {member.user.full_name}.",
-        entity_type="Member",
-        entity_id=member.id,
-        request=request,
-    )
-
-    messages.success(request, f"{member.user.full_name} approved successfully.")
+    try:
+        member = review_member(request, member_id, approved=True)
+    except MemberAlreadyReviewed as exc:
+        messages.warning(request, str(exc))
+    else:
+        messages.success(request, f"{member.user.full_name} approved successfully.")
 
     return redirect("web_member_approvals" if request.POST.get("from_approvals") == "1" else "web_members")
 
@@ -332,19 +235,12 @@ def approve_member(request, member_id):
 def reject_member(request, member_id):
     """Reject a pending member and revoke mobile eligibility."""
 
-    member = manageable_member_for_user(request.user, member_id)
-    reject_member_record(member)
-    create_audit_log(
-        user=request.user,
-        church=member.church,
-        action="MEMBER_REJECTED",
-        description=f"Rejected member {member.user.full_name}.",
-        entity_type="Member",
-        entity_id=member.id,
-        request=request,
-    )
-
-    messages.success(request, f"{member.user.full_name} rejected.")
+    try:
+        member = review_member(request, member_id, approved=False)
+    except MemberAlreadyReviewed as exc:
+        messages.warning(request, str(exc))
+    else:
+        messages.success(request, f"{member.user.full_name} rejected.")
 
     return redirect("web_member_approvals" if request.POST.get("from_approvals") == "1" else "web_members")
 

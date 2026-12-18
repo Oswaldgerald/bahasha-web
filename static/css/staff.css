@@ -80,3 +80,16 @@
         outline-offset: -3px;
     }
 }
+
+.staff-member-title {
+    font-size: 1.375rem;
+    margin: 0;
+}
+
+.staff-member-title small {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--color-text-muted, #53616b);
+    margin-top: 4px;
+}

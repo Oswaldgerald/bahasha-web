@@ -4,6 +4,8 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from audit_logs.services import create_audit_log
+from members.access import manageable_member_for_user
 from users.models import User
 
 from .models import Member
@@ -157,5 +159,32 @@ def reject_member(member):
     member.user.save(update_fields=["is_active", "updated_at"])
     member.save(
         update_fields=["approval_status", "approved_at", "is_active", "updated_at"]
+    )
+    return member
+
+
+class MemberAlreadyReviewed(Exception):
+    """Indicate that an application is no longer pending."""
+
+
+@transaction.atomic
+def review_member(request, member_id, *, approved):
+    """Lock, review, and audit a pending application as one operation."""
+    member = manageable_member_for_user(request.user, member_id, lock=True)
+    if member.approval_status != "PENDING":
+        raise MemberAlreadyReviewed("This application has already been reviewed.")
+    if approved:
+        approve_member(member)
+    else:
+        reject_member(member)
+    status = "approved" if approved else "rejected"
+    create_audit_log(
+        user=request.user,
+        church=member.church,
+        action=f"MEMBER_{status.upper()}",
+        description=f"{status.title()} member {member.user.full_name}.",
+        entity_type="Member",
+        entity_id=member.pk,
+        request=request,
     )
     return member

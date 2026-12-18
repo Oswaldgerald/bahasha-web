@@ -9,6 +9,7 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from audit_logs.models import AuditLog
 from churches.models import Church, ChurchGroup
 from jumuiya.models import Jumuiya
 from users.models import User
@@ -326,27 +327,87 @@ class MemberViewTests(TestCase):
         self.client.force_login(self.admin)
 
     def test_member_pages_do_not_expose_another_church(self):
-        list_response = self.client.get(reverse("web_members"))
+        list_response = self.client.get(reverse("web-api-v1:member_directory"))
         detail_response = self.client.get(
             reverse("web_member_detail", args=[self.other_member.id])
         )
 
-        self.assertNotContains(list_response, self.other_member.user.full_name)
+        self.assertEqual([row["id"] for row in list_response.json()["items"]], [self.member.pk])
         self.assertEqual(detail_response.status_code, 404)
 
     def test_approvals_queue_is_church_scoped_and_pending_only(self):
         url = reverse("web_member_approvals")
-        response = self.client.get(url)
-        self.assertContains(response, self.member.user.full_name)
+        api_url = reverse("web-api-v1:member_approval_queue")
+        self.assertContains(self.client.get(url), api_url)
+        response = self.client.get(api_url)
+        self.assertEqual([row["id"] for row in response.json()["items"]], [self.member.pk])
         self.assertNotContains(response, self.other_member.user.full_name)
         reject_url = reverse("web_member_reject", args=[self.member.pk])
         self.assertEqual(self.client.get(reject_url).status_code, 405)
         self.assertRedirects(self.client.post(reject_url, {"from_approvals": "1"}), url)
-        self.assertContains(self.client.get(url), "No pending approvals")
+        self.assertEqual(self.client.get(api_url).json()["items"], [])
         self.member.refresh_from_db()
         self.assertEqual(self.member.approval_status, "REJECTED")
         self.client.force_login(self.other_member.user)
         self.assertEqual(self.client.get(url).status_code, 403)
+
+    def test_member_directory_filters_and_stable_pagination(self):
+        url = reverse("web-api-v1:member_directory")
+        for index in range(25):
+            user = User.objects.create_user(
+                username=f"test-directory-{index}", full_name="Same Name",
+                phone_number=f"255701200{index:03d}", role="MEMBER", church=self.church,
+            )
+            Member.objects.create(
+                user=user, church=self.church, bahasha_number=f"DIR-{index}",
+                approval_status="APPROVED", is_active=True,
+            )
+        first = self.client.get(url).json()
+        second = self.client.get(url, {"page": 2}).json()
+        self.assertEqual((first["count"], first["pages"], len(first["items"])), (26, 2, 25))
+        self.assertNotIn(second["items"][0]["id"], {item["id"] for item in first["items"]})
+        filtered = self.client.get(url, {"q": "VIEW-B-002", "approval_status": "PENDING"}).json()
+        self.assertEqual([row["id"] for row in filtered["items"]], [self.member.pk])
+        self.assertEqual(filtered["summary"]["total"], 26)
+        self.assertEqual(self.client.get(url, {"q": "Same Name", "activity_status": "inactive"}).json()["count"], 0)
+
+    def test_review_api_requires_csrf_and_rejects_cross_church_and_repeat(self):
+        client = Client(enforce_csrf_checks=True)
+        url = reverse("web-api-v1:member_review", args=[self.member.pk])
+        client.force_login(self.admin)
+        self.assertEqual(client.post(url, {"decision": "approve"}, content_type="application/json").status_code, 403)
+        client.get(reverse("web_member_approvals"))
+        headers = {"X-CSRFToken": client.cookies["csrftoken"].value}
+        other_url = reverse("web-api-v1:member_review", args=[self.other_member.pk])
+        self.assertEqual(client.post(other_url, {"decision": "approve"}, content_type="application/json", headers=headers).status_code, 404)
+        result = client.post(url, {"decision": "approve"}, content_type="application/json", headers=headers)
+        self.assertEqual(result.json(), {"approval_status": "APPROVED"})
+        self.assertEqual(client.post(url, {"decision": "reject"}, content_type="application/json", headers=headers).status_code, 409)
+        self.assertEqual(AuditLog.objects.filter(action="MEMBER_APPROVED").count(), 1)
+        self.member.user.refresh_from_db()
+        self.assertTrue(self.member.user.is_active)
+
+    def test_member_api_enforces_role_and_protected_account_actions(self):
+        url = reverse("web-api-v1:member_directory")
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code, 401)
+        self.client.force_login(self.member.user)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.admin.role = "ASSISTANT_PASTOR"
+        self.admin.save(update_fields=["role"])
+        self.member.user.role = "ADMIN"
+        self.member.user.save(update_fields=["role"])
+        self.client.force_login(self.admin)
+        data = self.client.get(url).json()
+        self.assertNotIn("upload", data["links"])
+        self.assertNotIn("export", data["links"])
+        self.assertIsNone(data["items"][0]["review_url"])
+        self.assertIsNone(data["items"][0]["edit_url"])
+        response = self.client.post(
+            reverse("web-api-v1:member_review", args=[self.member.pk]),
+            {"decision": "approve"}, content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 403)
 
     def test_member_profile_edit_links_open_matching_form_sections(self):
         detail_url = reverse("web_member_detail", args=[self.member.pk])
@@ -482,7 +543,8 @@ class MemberRegistrationTests(TestCase):
         self.client.force_login(staff)
         queue_url = reverse("web_member_approvals")
         approve_url = reverse("web_member_approve", args=[member.pk])
-        self.assertContains(self.client.get(queue_url), approve_url)
+        queue_api = reverse("web-api-v1:member_approval_queue")
+        self.assertEqual(self.client.get(queue_api).json()["items"][0]["id"], member.pk)
         self.assertContains(
             self.client.get(reverse("web_member_detail", args=[member.pk])), approve_url,
         )
@@ -490,7 +552,7 @@ class MemberRegistrationTests(TestCase):
             self.client.post(approve_url, {"from_approvals": "1"}),
             queue_url,
         )
-        self.assertContains(self.client.get(queue_url), "No pending approvals")
+        self.assertEqual(self.client.get(queue_api).json()["items"], [])
         self.client.logout()
         self.assertTrue(self.client.login(username=member.user.username, password=self.password))
 

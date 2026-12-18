@@ -1,0 +1,16 @@
+{% extends "staff/react.html" %}
+{% load static %}
+{% block screen_assets %}
+    <link rel="stylesheet" href="{% static 'css/forms.css' %}">
+    <link rel="stylesheet" href="{% static 'css/members.css' %}">
+    <script src="{% static 'frontend/members.js' %}" defer></script>
+{% endblock %}
+{% block screen_mount %}
+<div id="staff-root" data-page-title="{{ current_page.title }}"
+    data-session-url="{% url 'web-api-v1:session' %}"
+    data-login-url="{% url 'login' %}?next={{ request.path|urlencode }}"
+    {% if approval_queue %}data-mode="approvals" data-directory-url="{% url 'web-api-v1:member_approval_queue' %}"
+    {% else %}data-mode="directory" data-directory-url="{% url 'web-api-v1:member_directory' %}"{% endif %}>
+    <main class="staff-bootstrap" role="status">Loading washarika&hellip;</main>
+</div>
+{% endblock %}

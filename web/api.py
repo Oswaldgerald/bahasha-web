@@ -7,6 +7,7 @@ from ninja.errors import HttpError
 from ninja.security import django_auth
 
 from dashboard.services import dashboard_data
+from members.web_api import router as members_router
 from web.context_processors import current_workspace, staff_capabilities
 from web.navigation import staff_navigation
 
@@ -121,6 +122,7 @@ web_api = NinjaAPI(
     urls_namespace="web-api-v1",
     auth=django_auth,
 )
+web_api.add_router("/members", members_router)
 
 
 def require_staff(request):

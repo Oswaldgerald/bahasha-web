@@ -8,21 +8,15 @@
 {% block extra_js %}
 <script src="{% static 'vendor/choices/choices.min.js' %}" defer></script>
 <script src="{% static 'js/forms.js' %}" defer></script>
-<script src="{% static 'js/registration.js' %}" defer></script>
+<script src="{% static 'frontend/registration.js' %}" defer></script>
 {% endblock %}
 
 {% block content %}
     {% if form.has_active_church %}
-    <form method="post" enctype="multipart/form-data" class="auth-form" data-registration>
+    <form method="post" enctype="multipart/form-data" class="auth-form" data-registration data-login-url="{% url 'login' %}">
         {% csrf_token %}
         {{ form.non_field_errors }}
-        <div class="auth-registration-progress" data-registration-progress hidden>
-            <p class="auth-registration-status" aria-live="polite" aria-atomic="true">
-                <strong data-registration-status></strong>
-                <span data-registration-status-sw lang="sw"></span>
-            </p>
-            <progress value="1" aria-label="Registration progress"></progress>
-        </div>
+        <div data-registration-progress></div>
         <fieldset class="auth-registration-section" data-registration-step>
         <legend class="auth-registration-title">Personal details <span lang="sw">Taarifa binafsi</span></legend>
         <div class="auth-registration-grid">
@@ -94,11 +88,9 @@
         </div>
         </fieldset>
         <p class="auth-help auth-registration-note" data-registration-note><i data-lucide="shield-check" aria-hidden="true"></i><span><strong>Church approval required</strong><span>You can sign in once your church approves your application.</span><small lang="sw">Utaweza kuingia baada ya kanisa lako kuidhinisha ombi lako.</small></span></p>
-        <div class="auth-registration-actions">
+        <div data-registration-controls></div>
+        <div class="auth-registration-actions" data-registration-fallback>
             <a class="btn-secondary" href="{% url 'login' %}" data-registration-exit><span>Back to sign in <small lang="sw">Rudi kuingia</small></span></a>
-            <button type="button" class="btn-secondary" data-registration-back hidden><i data-lucide="arrow-left" aria-hidden="true"></i><span>Back <small lang="sw">Rudi</small></span></button>
-            <button type="button" class="btn-secondary" data-registration-skip hidden><span>Skip <small lang="sw">Ruka</small></span></button>
-            <button type="button" class="btn-primary" data-registration-next hidden><span>Continue <small lang="sw">Endelea</small></span><i data-lucide="arrow-right" aria-hidden="true"></i></button>
             <button type="submit" class="btn-primary" data-registration-submit><i data-lucide="user-plus" aria-hidden="true"></i><span>Submit registration <small lang="sw">Tuma ombi</small></span></button>
         </div>
     </form>

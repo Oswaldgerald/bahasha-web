@@ -421,6 +421,8 @@ class MemberRegistrationTests(TestCase):
         self.assertContains(login, '<span lang="sw">Jisajili</span>', html=True)
         response = self.client.get(self.url)
         self.assertContains(response, "Usajili wa msharika")
+        self.assertContains(response, "frontend/registration.js")
+        self.assertContains(response, "data-registration-fallback")
         self.assertTrue(response.context["form"].fields["church"].disabled)
         self.assertEqual(response.context["form"]["church"].value(), self.church.pk)
         self.assertNotContains(response, self.inactive_church.church_name)

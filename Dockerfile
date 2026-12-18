@@ -22,14 +22,23 @@ RUN python -m venv /opt/venv \
     && /opt/venv/bin/pip install --upgrade pip \
     && /opt/venv/bin/pip install -r requirements.txt
 
+FROM node:24-slim AS frontend
+WORKDIR /frontend
+COPY frontend/package*.json ./
+RUN npm ci
+COPY frontend/src ./src
+RUN npm run build
+
 FROM base AS runtime
 
 ENV PATH="/opt/venv/bin:${PATH}"
+ENV BAHASHA_FRONTEND_ASSETS=/opt/bahasha-assets
 
 RUN addgroup --system django \
     && adduser --system --ingroup django django
 
 COPY --from=builder /opt/venv /opt/venv
+COPY --from=frontend /frontend/dist /opt/bahasha-assets
 COPY docker/entrypoint.sh /entrypoint.sh
 COPY . .
 

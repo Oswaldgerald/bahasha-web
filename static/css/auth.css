@@ -573,7 +573,9 @@
     margin-top: 2px;
 }
 
-[data-registration] [hidden] {
+[data-registration] [hidden],
+[data-registration-progress]:empty,
+[data-registration-controls]:empty {
     display: none;
 }
 

@@ -306,6 +306,9 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [
     BASE_DIR / "static",
 ]
+FRONTEND_ASSETS = Path(os.getenv("BAHASHA_FRONTEND_ASSETS", BASE_DIR / "frontend" / "dist"))
+if FRONTEND_ASSETS.is_dir():
+    STATICFILES_DIRS.append(FRONTEND_ASSETS)
 
 STORAGES = {
     "default": {

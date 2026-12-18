@@ -12,5 +12,7 @@ staticfiles/
 .pytest_cache/
 .mypy_cache/
 .DS_Store
+frontend/node_modules/
+frontend/dist/
 Dockerfile
 compose.yml

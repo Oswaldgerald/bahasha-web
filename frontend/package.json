@@ -1,0 +1,14 @@
+{
+  "name": "bahasha-web",
+  "private": true,
+  "scripts": {
+    "build": "esbuild src/registration.jsx --bundle --minify --define:process.env.NODE_ENV=\"'production'\" --outfile=dist/frontend/registration.js"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.1"
+  }
+}

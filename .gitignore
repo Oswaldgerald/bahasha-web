@@ -37,4 +37,5 @@ htmlcov/
 # Build/dist artifacts
 build/
 dist/
+node_modules/
 *.egg-info/

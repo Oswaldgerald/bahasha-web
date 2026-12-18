@@ -138,6 +138,15 @@ When dependencies change, rebuild the image with `make up` or `make dev`.
 
 ## Frontend Structure
 
+The public registration wizard is the first React screen. Its source lives in
+`frontend/src/registration.jsx`. React owns the step navigation and conditional
+fields; Django still renders the inputs, validates the POST, and handles approvals.
+Docker builds the bundle automatically, including for `make test` and `make up`.
+After editing React source, rebuild the Compose web image with `make dev` or
+`make up`. For Django outside Docker, run `npm --prefix frontend ci` and
+`npm --prefix frontend run build`. Django discovers the bundle in
+`frontend/dist` when it starts.
+
 The shared page shell lives in `templates/base.html`, with navigation, top bar, and footer in `templates/partials/`. Templates contain structure only; reusable presentation and behavior live under `static/`:
 
 - `static/css/base.css` - typography, cards, buttons, and shared utilities

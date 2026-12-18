@@ -359,17 +359,15 @@ class MemberRegistrationForm(MemberCreateForm):
             del self.fields[name]
         self.fields["password"].strip = False
         self.fields["username"].validators.append(UnicodeUsernameValidator())
-        for name, placeholder in {
+        search_hints = {
             "church": "Search churches / Tafuta kanisa",
             "phone_country_code": "Search country or code / Tafuta nchi au msimbo",
-            "gender": "Search / Tafuta",
-            "marital_status": "Search / Tafuta",
-            "is_baptized": "Search / Tafuta",
-            "is_confirmed": "Search / Tafuta",
-            "volunteer_interest": "Search / Tafuta",
-        }.items():
-            self.fields[name].widget.attrs.update({
-                "data-search-placeholder": placeholder,
+        }
+        for name, field in self.fields.items():
+            if not isinstance(field.widget, forms.Select):
+                continue
+            field.widget.attrs.update({
+                "data-search-placeholder": search_hints.get(name, "Search / Tafuta"),
                 "data-no-results": "No matches / Hakuna matokeo",
                 "data-label-id": f"{self[name].id_for_label}_label",
             })

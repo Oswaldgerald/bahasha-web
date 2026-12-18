@@ -16,6 +16,7 @@ const icons = {
     "layout-dashboard": LayoutDashboard, music: Music, "receipt-text": ReceiptText,
     "scroll-text": ScrollText, settings: Settings, "shield-check": ShieldCheck,
     tags: Tags, target: Target, "user-check": UserCheck, "users-round": UsersRound,
+    "user-round": UserRound, "key-round": KeyRound,
 };
 
 function readPreference(key, fallback) {

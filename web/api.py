@@ -8,6 +8,7 @@ from ninja.security import django_auth
 
 from dashboard.services import dashboard_data
 from churches.web_api import router as configuration_router
+from users.web_api import router as accounts_router
 from members.web_editor import router as members_router
 from web.context_processors import current_workspace, staff_capabilities
 from web.navigation import staff_navigation
@@ -125,6 +126,7 @@ web_api = NinjaAPI(
 )
 web_api.add_router("/members", members_router)
 web_api.add_router("/configuration", configuration_router)
+web_api.add_router("/accounts", accounts_router)
 
 
 def require_staff(request):
@@ -139,6 +141,11 @@ def require_staff(request):
 def session(request):
     """Return the signed-in staff identity and permitted workspace navigation."""
     access = require_staff(request)
+    return session_payload(request, access)
+
+
+def session_payload(request, access):
+    """Serialize shell identity without expanding staff-only navigation."""
     user = request.user
     workspace = current_workspace(request)
     return {
@@ -162,6 +169,12 @@ def session(request):
             "uploads": f'{reverse("web_contributions")}?tab=uploads',
         },
     }
+
+
+@web_api.get("/accounts/session/", response={200: StaffSession, 401: Error})
+def account_session(request):
+    """Return shell identity for any signed-in account, including Washarika."""
+    return session_payload(request, staff_capabilities(request.user))
 
 
 @web_api.get("/dashboard/", response={200: Dashboard, 401: Error, 403: Error})

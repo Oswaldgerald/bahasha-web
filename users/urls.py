@@ -1,9 +1,8 @@
-from django.contrib.auth import views as auth_views
 from django.urls import path
-from django.urls import reverse_lazy
 from members import views as member_views
 
 from . import views
+from .recovery import RecoveryConfirmScreen, recovery_complete, recovery_request, recovery_sent
 
 urlpatterns = [
     path("", views.login_view, name="root_login"),
@@ -15,34 +14,22 @@ urlpatterns = [
     path("logout/", views.logout_view, name="logout"),
     path(
         "password-reset/",
-        auth_views.PasswordResetView.as_view(
-            template_name="users/password_reset_form.html",
-            email_template_name="users/password_reset_email.txt",
-            subject_template_name="users/password_reset_subject.txt",
-            success_url=reverse_lazy("password_reset_done"),
-        ),
+        recovery_request,
         name="password_reset",
     ),
     path(
         "password-reset/done/",
-        auth_views.PasswordResetDoneView.as_view(
-            template_name="users/password_reset_done.html",
-        ),
+        recovery_sent,
         name="password_reset_done",
     ),
     path(
         "password-reset/<uidb64>/<token>/",
-        auth_views.PasswordResetConfirmView.as_view(
-            template_name="users/password_reset_confirm.html",
-            success_url=reverse_lazy("password_reset_complete"),
-        ),
+        RecoveryConfirmScreen.as_view(),
         name="password_reset_confirm",
     ),
     path(
         "password-reset/complete/",
-        auth_views.PasswordResetCompleteView.as_view(
-            template_name="users/password_reset_complete.html",
-        ),
+        recovery_complete,
         name="password_reset_complete",
     ),
 ]

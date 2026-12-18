@@ -7,7 +7,7 @@ same origin. Keep the Flutter bearer-token API at `/api/v1/` unchanged.
 ## Current state and migration order
 
 These are browser workflows, not one migration per template. API paths below
-are relative to `/web-api/v1/`. Phases 1 through 3 are implemented;
+are relative to `/web-api/v1/`. Phases 1 through 4 are implemented;
 later contracts are proposed.
 
 | Phase | Module | Current state | Django API needed |
@@ -15,11 +15,11 @@ later contracts are proposed.
 | 1 | Staff shell and dashboard | React at `/web/dashboard/`; other staff pages still use the legacy shell | `GET session/` for identity, capabilities, and workspace; `GET dashboard/` for scoped totals, active period, category performance, and recent activity |
 | 2 | Member management | React directory, approvals, Add/Edit, profile, print card, and CSV importer | `members/` list/create, `members/{id}/` profile/update, `members/form/` and `members/{id}/form/` options, approval queue and review, and `members/csv/` upload/configuration plus template and export downloads |
 | 3 | Church configuration | React Church Settings, workspace selection, Church Groups, and Jumuiya | `configuration/churches/`, `configuration/groups/`, and `configuration/jumuiya/` directories and writes; each has create/edit form options. `POST configuration/workspace/` changes the superuser's browser workspace. |
-| 4 | Users and accounts | Django user list, multi-role forms, activate/deactivate, staff reset action, self-profile and password change | Users and role options, account actions, self-profile/photo, password change and recovery |
+| 4 | Users and accounts | React user directory, multi-role forms, account actions, self-profile/photos, password change, and public recovery | `accounts/users/` and its form/action endpoints; `accounts/session/`, `accounts/profile/`, `accounts/password/`, and `accounts/recovery/` |
 | 5 | Finance setup | Django category, financial-year, contribution-week, and annual-target screens | Scoped lists and forms, week generation/activation/closure, member pledges, and server-calculated target results |
 | 6 | Contributions and Excel | Django contribution tabs, manual entry/edit, upload preview/history, and approval | Filtered contribution list and edit endpoints; multipart upload, row validation results, and explicit approval/posting |
 | 7 | Reports, notifications, and audit | Django contribution summary, member statements, weekly collection, notification list/compose, and audit log | Filtered report data and print views, scoped notification list/create, and paginated audit data |
-| 8 | Public auth cleanup | Sign-in and registration are React. Registration confirmation and password recovery pages still use Django templates. | Move confirmation and recovery UI to React; keep email and token verification in Django. Integrate the two existing browser endpoints into the versioned contract when their consumers can move together. |
+| 8 | Public auth cleanup | Sign-in, registration, and recovery are React. Registration confirmation still uses Django templates. | Move the registration confirmation UI to React. Integrate the two existing browser endpoints into the versioned contract when their consumers can move together. |
 
 Django Admin at `/admin/` is a separate maintenance interface, not part of this
 product UI migration. Leave it available to authorized administrators.
@@ -57,4 +57,6 @@ that is no longer pending. The staff editor submits multipart data to the
 existing Django forms; photos remain private and CSV imports are atomic.
 Public registration is already React and its confirmation remains in phase 8.
 Church configuration now shares the React shell and retains the server-side
-workspace inheritance rules. Next: users and accounts.
+workspace inheritance rules. Accounts use existing Django forms and targeted
+staff reset emails. Public recovery retains Django's session-bound reset
+verification. Next: finance setup.

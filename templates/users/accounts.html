@@ -1,0 +1,17 @@
+{% extends "staff/react.html" %}
+{% load static %}
+{% block screen_assets %}
+    <link rel="stylesheet" href="{% static 'vendor/choices/choices.min.css' %}">
+    <link rel="stylesheet" href="{% static 'css/forms.css' %}">
+    <link rel="stylesheet" href="{% static 'css/members.css' %}">
+    <link rel="stylesheet" href="{% static 'css/profile.css' %}">
+    <script src="{% static 'vendor/choices/choices.min.js' %}" defer></script>
+    <script src="{% static 'frontend/accounts.js' %}" defer></script>
+{% endblock %}
+{% block screen_mount %}
+<div id="staff-root" data-mode="{{ mode }}" data-page-title="{{ current_page.title }}"
+     data-session-url="{% url 'web-api-v1:account_session' %}" data-url="{{ endpoint }}"
+     data-submit-url="{{ submit }}" data-login-url="{% url 'login' %}?next={{ request.path|urlencode }}">
+    <main class="staff-bootstrap" role="status">Loading&hellip;</main>
+</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Password Recovery | Bahasha</title>
+    <link rel="stylesheet" href="{% static 'css/base.css' %}">
+    <link rel="stylesheet" href="{% static 'css/auth.css' %}">
+    <script src="{% static 'frontend/recovery.js' %}" defer></script>
+</head>
+<body class="auth-page">
+    <div id="recovery-root" data-mode="{{ mode }}" data-submit="{{ submit_url }}"
+         data-login="{{ login_url }}" data-request="{{ request_url }}"></div>
+    <div id="staff-csrf" hidden>{% csrf_token %}</div>
+    <noscript>JavaScript is required to reset your password.</noscript>
+</body>
+</html>

@@ -1,5 +1,7 @@
 from io import BytesIO
+import re
 from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
 
 from PIL import Image
 from django.core import mail
@@ -116,14 +118,61 @@ class SessionAuthenticationTests(TestCase):
     )
     def test_password_reset_sends_email_for_active_user(self):
         response = self.client.post(
-            reverse("password_reset"),
+            reverse("web-api-v1:account_recovery_request"),
             {"email": self.user.email},
+            content_type="application/json",
         )
 
-        self.assertRedirects(response, reverse("password_reset_done"))
+        self.assertEqual(response.json()["redirect"], reverse("password_reset_done"))
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("Reset your Bahasha password", mail.outbox[0].subject)
         self.assertIn("/password-reset/", mail.outbox[0].body)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_recovery_requires_csrf_and_consumes_the_browser_reset_session(self):
+        client = Client(enforce_csrf_checks=True)
+        start = reverse("web-api-v1:account_recovery_request")
+        client.get(reverse("password_reset"))
+        payload = {"email": self.user.email}
+        self.assertEqual(client.post(start, payload, content_type="application/json").status_code, 403)
+        headers = {"X-CSRFToken": client.cookies["csrftoken"].value}
+        known = client.post(start, payload, content_type="application/json", headers=headers)
+        unknown = client.post(start, {"email": "missing@example.com"}, content_type="application/json", headers=headers)
+        self.assertEqual(known.json(), unknown.json())
+        self.assertEqual(len(mail.outbox), 1)
+        link = re.search(r"https?://\S+/password-reset/\S+", mail.outbox[0].body).group()
+        redirect = client.get(urlsplit(link).path)
+        self.assertEqual(redirect.status_code, 302)
+        self.assertIn("/set-password/", redirect["Location"])
+        page = client.get(redirect["Location"])
+        self.assertContains(page, 'data-mode="confirm"')
+        uid = redirect["Location"].split("/")[-3]
+        finish = reverse("web-api-v1:account_recovery_confirm", args=[uid])
+        data = {"new_password1": "a-Strong-New-Password-456!", "new_password2": "a-Strong-New-Password-456!"}
+        self.assertEqual(Client().post(finish, data).status_code, 409)
+        self.assertEqual(client.post(finish, data).status_code, 403)
+        mismatch = client.post(finish, data | {"new_password2": "bad"}, headers=headers)
+        self.assertEqual(mismatch.status_code, 422)
+        self.assertEqual(client.post(finish, data, headers=headers).json()["redirect"], reverse("password_reset_complete"))
+        self.assertEqual(client.post(finish, data, headers=headers).status_code, 409)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(data["new_password1"]))
+
+    def test_member_can_change_password_and_keep_their_browser_session(self):
+        self.user.role = "MEMBER"
+        self.user.save(update_fields=["role"])
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(reverse("web-api-v1:session")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("web-api-v1:account_session")).json()["navigation"], [])
+        self.assertContains(self.client.get(reverse("web_profile")), reverse("web-api-v1:account_profile"))
+        url = reverse("web-api-v1:account_password_change")
+        payload = {"old_password": "strong-test-password", "new_password1": "Long-Acct-Password-42!",
+                   "new_password2": "Long-Acct-Password-42!"}
+        response = self.client.post(url, payload | {"old_password": "incorrect"}, content_type="application/json")
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("old_password", response.json()["errors"])
+        self.assertEqual(self.client.post(url, payload, content_type="application/json").status_code, 200)
+        self.assertEqual(self.client.get(reverse("web-api-v1:account_profile")).status_code, 200)
 
     def test_login_page_exposes_password_recovery(self):
         response = self.client.get(reverse("login"))
@@ -168,7 +217,7 @@ class ProfilePictureTests(TestCase):
 
     def test_user_can_upload_and_view_private_profile_picture(self):
         response = self.client.post(
-            reverse("web_profile"),
+            reverse("web-api-v1:account_profile_update"),
             {
                 "full_name": self.user.full_name,
                 "phone_number": self.user.phone_number,
@@ -176,7 +225,7 @@ class ProfilePictureTests(TestCase):
             },
         )
 
-        self.assertRedirects(response, reverse("web_profile"))
+        self.assertEqual(response.json()["redirect"], reverse("web_profile"))
         self.user.refresh_from_db()
         self.assertEqual(self.user.phone_number, "+255700000099")
         self.assertTrue(self.user.profile_picture.name.startswith("profile_pictures/user_"))
@@ -199,21 +248,21 @@ class ProfilePictureTests(TestCase):
 
     def test_user_can_remove_profile_picture_and_stored_file(self):
         upload_response = self.client.post(
-            reverse("web_profile"),
+            reverse("web-api-v1:account_profile_update"),
             {
                 "full_name": self.user.full_name,
                 "phone_number": self.user.phone_number,
                 "profile_picture": self.profile_picture(),
             },
         )
-        self.assertRedirects(upload_response, reverse("web_profile"))
+        self.assertEqual(upload_response.status_code, 200)
         self.user.refresh_from_db()
         stored_name = self.user.profile_picture.name
         storage = self.user.profile_picture.storage
         self.assertTrue(storage.exists(stored_name))
 
         response = self.client.post(
-            reverse("web_profile"),
+            reverse("web-api-v1:account_profile_update"),
             {
                 "full_name": self.user.full_name,
                 "phone_number": self.user.phone_number,
@@ -221,7 +270,7 @@ class ProfilePictureTests(TestCase):
             },
         )
 
-        self.assertRedirects(response, reverse("web_profile"))
+        self.assertEqual(response.status_code, 200)
         self.user.refresh_from_db()
         self.assertFalse(self.user.profile_picture)
         self.assertFalse(storage.exists(stored_name))
@@ -267,44 +316,51 @@ class UserManagementTests(TestCase):
     def test_user_list_has_status_column_and_is_scoped_to_church(self):
         response = self.client.get(reverse("web_users"))
 
-        self.assertContains(response, "Status")
-        self.assertContains(response, self.member.full_name)
-        self.assertNotContains(response, self.other_user.full_name)
+        url = reverse("web-api-v1:account_directory")
+        self.assertContains(response, url)
+        rows = self.client.get(url).json()["items"]
+        self.assertIn(self.member.pk, {row["id"] for row in rows})
+        self.assertNotIn(self.other_user.pk, {row["id"] for row in rows})
 
-    def test_user_list_renders_supported_password_reset_icon(self):
-        response = self.client.get(reverse("web_users"))
-
-        self.assertContains(response, 'data-lucide="key-round"')
-        self.assertNotContains(response, 'data-lucide="mail-key"')
+    def test_user_list_only_offers_reset_for_an_eligible_account(self):
+        url = reverse("web-api-v1:account_directory")
+        self.assertFalse(self.client.get(url, {"q": self.member.username}).json()["items"][0]["reset_available"])
+        self.member.email = "managed@example.com"
+        self.member.save(update_fields=["email"])
+        self.assertTrue(self.client.get(url, {"q": self.member.username}).json()["items"][0]["reset_available"])
 
     def test_user_filters_by_role_and_account_state(self):
         self.member.is_active = False
         self.member.save(update_fields=["is_active"])
 
         response = self.client.get(
-            reverse("web_users"),
+            reverse("web-api-v1:account_directory"),
             {"role": "MEMBER", "account_status": "inactive"},
         )
 
-        self.assertQuerySetEqual(response.context["users"], [self.member])
+        self.assertEqual([row["id"] for row in response.json()["items"]], [self.member.pk])
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
     def test_password_reset_requires_post_and_sends_secure_link(self):
-        url = reverse("web_user_reset_password", args=[self.member.id])
+        url = reverse("web-api-v1:account_action", args=[self.member.id])
         original_password = self.member.password
         self.member.email = "member@example.com"
         self.member.save(update_fields=["email"])
+        self.other_user.email = self.member.email
+        self.other_user.save(update_fields=["email"])
 
         self.assertEqual(self.client.get(url).status_code, 405)
-        self.assertRedirects(self.client.post(url), reverse("web_users"))
+        self.assertEqual(self.client.post(url, {"action": "reset"}, content_type="application/json").status_code, 200)
         self.member.refresh_from_db()
         self.assertEqual(self.member.password, original_password)
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("password-reset", mail.outbox[0].body)
+        self.assertIn(self.member.full_name, mail.outbox[0].body)
+        self.assertNotIn(self.other_user.full_name, mail.outbox[0].body)
 
     def test_user_creation_sets_the_submitted_password(self):
         response = self.client.post(
-            reverse("web_user_create"),
+            reverse("web-api-v1:account_create"),
             {
                 "full_name": "New Finance User",
                 "username": "new-finance-user",
@@ -312,13 +368,14 @@ class UserManagementTests(TestCase):
                 "phone_number": "700000113",
                 "church": self.church.id,
                 "role": ["FINANCE_OFFICER", "AUDITOR"],
-                "is_active": "on",
+                "is_active": True,
                 "password1": "N4!vQ8@zL2#p",
                 "password2": "N4!vQ8@zL2#p",
             },
+            content_type="application/json",
         )
 
-        self.assertRedirects(response, reverse("web_users"))
+        self.assertEqual(response.status_code, 201, response.content)
         created_user = User.objects.get(username="new-finance-user")
         self.assertTrue(created_user.check_password("N4!vQ8@zL2#p"))
         self.assertFalse(created_user.check_password("Password123"))
@@ -326,52 +383,68 @@ class UserManagementTests(TestCase):
 
     def test_user_creation_rejects_mismatched_passwords(self):
         response = self.client.post(
-            reverse("web_user_create"),
+            reverse("web-api-v1:account_create"),
             {
                 "full_name": "Mismatched Password",
                 "username": "mismatched-password",
                 "phone_country_code": "255",
                 "phone_number": "700000114",
                 "church": self.church.id,
-                "role": "MEMBER",
-                "is_active": "on",
+                "role": ["MEMBER"],
+                "is_active": True,
                 "password1": "Secure-Password-2026!",
                 "password2": "Different-Password-2026!",
             },
+            content_type="application/json",
         )
 
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "The two passwords do not match.")
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("The two passwords do not match.", response.json()["errors"]["password2"])
         self.assertFalse(User.objects.filter(username="mismatched-password").exists())
 
     def test_user_edit_keeps_the_existing_password(self):
         password_hash = self.member.password
 
         get_response = self.client.get(
-            reverse("web_user_edit", args=[self.member.id])
+            reverse("web-api-v1:account_update_form", args=[self.member.id])
         )
-        self.assertNotContains(get_response, 'id="id_password1"')
-        self.assertNotContains(get_response, 'id="id_password2"')
+        self.assertNotIn("password1", get_response.json()["fields"])
+        self.assertNotIn("password2", get_response.json()["fields"])
+        self.assertTrue(get_response.json()["fields"]["email"]["disabled"])
+        self.member.email = "original@example.com"
+        self.member.save(update_fields=["email"])
 
         response = self.client.post(
-            reverse("web_user_edit", args=[self.member.id]),
+            reverse("web-api-v1:account_update", args=[self.member.id]),
             {
                 "full_name": "Updated Managed Member",
                 "username": self.member.username,
+                "email": "other-address@example.com",
                 "phone_country_code": "255",
                 "phone_number": "700000111",
                 "church": self.church.id,
                 "role": ["MEMBER", "FINANCE_OFFICER"],
-                "is_active": "on",
+                "is_active": True,
             },
+            content_type="application/json",
         )
 
-        self.assertRedirects(response, reverse("web_users"))
+        self.assertEqual(response.status_code, 200, response.content)
         self.member.refresh_from_db()
         self.assertEqual(self.member.password, password_hash)
+        self.assertEqual(self.member.email, "original@example.com")
         self.assertEqual(self.member.system_roles, {"MEMBER", "FINANCE_OFFICER"})
-        filtered = self.client.get(reverse("web_users"), {"role": "FINANCE_OFFICER"})
-        self.assertQuerySetEqual(filtered.context["users"], [self.member])
+        filtered = self.client.get(reverse("web-api-v1:account_directory"), {"role": "FINANCE_OFFICER"})
+        self.assertEqual([row["id"] for row in filtered.json()["items"]], [self.member.pk])
+
+    def test_actions_reject_foreign_accounts_and_self_deactivation(self):
+        endpoint = lambda account: reverse("web-api-v1:account_action", args=[account.pk])
+        action = {"action": "deactivate"}
+        self.assertEqual(self.client.post(endpoint(self.other_user), action, content_type="application/json").status_code, 404)
+        self.assertEqual(self.client.post(endpoint(self.admin), action, content_type="application/json").status_code, 409)
+        self.assertEqual(self.client.post(endpoint(self.member), action, content_type="application/json").status_code, 200)
+        self.member.refresh_from_db()
+        self.assertFalse(self.member.is_active)
 
     def test_additional_roles_grant_only_their_permissions(self):
         self.member.additional_roles = ["FINANCE_OFFICER", "CONGREGATION_ELDER"]

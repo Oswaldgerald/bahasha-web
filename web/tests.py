@@ -383,7 +383,7 @@ class WebAccessControlTests(TestCase):
         session["workspace_church_id"] = inactive_church.pk
         session.save()
         routes = (
-            "web_user_create", "web_financial_year_create",
+            "web_financial_year_create",
             "web_contribution_week_create", "web_contribution_week_generate",
             "web_category_create", "web_annual_target_create", "web_contribution_create",
             "web_excel_upload_create", "web_notification_create",
@@ -398,7 +398,7 @@ class WebAccessControlTests(TestCase):
         options = self.client.get(reverse("web-api-v1:member_create_options")).json()
         self.assertTrue(options["fields"]["church"]["disabled"])
         self.assertEqual(options["fields"]["church"]["value"], str(self.church.pk))
-        for name in ("configuration_group_form", "configuration_jumuiya_form"):
+        for name in ("configuration_group_form", "configuration_jumuiya_form", "account_create_form"):
             field = self.client.get(reverse(f"web-api-v1:{name}")).json()["fields"]["church"]
             self.assertTrue(field["disabled"])
             self.assertEqual(field["value"], str(self.church.pk))

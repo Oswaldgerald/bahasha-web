@@ -121,6 +121,13 @@
     gap: 22px;
 }
 
+.recovery-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-top: 18px;
+}
+
 .auth-field label {
     color: var(--color-text);
     display: block;

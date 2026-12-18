@@ -1,9 +1,0 @@
-{% extends "base.html" %}
-{% load static %}
-
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/users.css' %}">{% endblock %}
-
-{% block content %}
-<div class="user-form-intro"><p>Update {{ user_obj.full_name }}'s identity, church assignment, and access level.</p></div>
-{% include "users/_user_form.html" with submit_label="Update User" %}
-{% endblock %}

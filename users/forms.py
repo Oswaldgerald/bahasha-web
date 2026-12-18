@@ -83,6 +83,7 @@ class UserForm(PhoneNumberFormMixin, forms.ModelForm):
         fields = [
             "username",
             "full_name",
+            "email",
             "phone_country_code",
             "phone_number",
             "church",

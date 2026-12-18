@@ -2,25 +2,20 @@ import json
 
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
-from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.forms import PasswordChangeForm, PasswordResetForm
-from django.db import models
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
-from django.shortcuts import get_object_or_404, redirect
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
+from ninja.errors import HttpError
 
-from audit_logs.services import create_audit_log
-from users.forms import ProfileUpdateForm, UserCreateForm, UserForm
-from users.models import User
+from users.account_services import user_queryset_for_user
 from users.profile_pictures import profile_picture_response
-from web.pagination import paginate_queryset
-from web.access import STAFF_DASHBOARD_ROLES, church_admin_required, scope_queryset_to_church
+from users.web_api import perform_account_action
+from web.access import STAFF_DASHBOARD_ROLES, church_admin_required
 
 
 def authenticated_home(user):
@@ -90,214 +85,89 @@ def logout_view(request):
     return redirect("login")
 
 
+def account_screen(request, mode, endpoint, submit=None, pk=None):
+    """Mount a React account screen with Django-generated API URLs."""
+    args = [] if pk is None else [pk]
+    return render(request, "users/accounts.html", {
+        "mode": mode,
+        "endpoint": reverse(f"web-api-v1:{endpoint}", args=args),
+        "submit": reverse(f"web-api-v1:{submit}", args=args) if submit else "",
+    })
+
+
+@never_cache
 @church_admin_required
+@require_GET
 def user_list(request):
-    """List and filter user accounts within the administrator's scope."""
-
-    users = user_queryset_for_user(request.user)
-    summary = users.aggregate(
-        total=models.Count("id"),
-        active=models.Count("id", filter=models.Q(is_active=True)),
-        administrators=models.Count("id", filter=User.with_system_role("ADMIN")),
-        members=models.Count("id", filter=User.with_system_role("MEMBER")),
-    )
-
-    query = request.GET.get("q", "").strip()
-    role = request.GET.get("role", "").strip()
-    account_status = request.GET.get("account_status", "").strip()
-    if query:
-        users = users.filter(
-            models.Q(full_name__icontains=query)
-            | models.Q(username__icontains=query)
-            | models.Q(phone_number__icontains=query)
-            | models.Q(email__icontains=query)
-        )
-    if role in dict(User.ROLE_CHOICES):
-        users = users.filter(User.with_system_role(role))
-    if account_status == "active":
-        users = users.filter(is_active=True)
-    elif account_status == "inactive":
-        users = users.filter(is_active=False)
-
-    users = paginate_queryset(request, users)
-
-    return render(
-        request,
-        "users/list.html",
-        {
-            "users": users,
-            "summary": summary,
-            "role_choices": User.ROLE_CHOICES,
-            "filters": {
-                "q": query,
-                "role": role,
-                "account_status": account_status,
-            },
-        },
-    )
+    """Host the React account directory."""
+    return account_screen(request, "directory", "account_directory")
 
 
-def user_queryset_for_user(user):
-    """Return accounts visible to a superuser or church administrator."""
-
-    users = User.objects.select_related("church").order_by("full_name")
-    if not user.is_superuser:
-        users = users.filter(is_superuser=False, is_staff=False)
-    return scope_queryset_to_church(users, user)
-
-
+@never_cache
 @church_admin_required
+@require_GET
 def user_create(request):
-    """Create a user with a validated password, role, and church assignment."""
-
-    if request.method == "POST":
-        form = UserCreateForm(request.POST, request_user=request.user)
-
-        if form.is_valid():
-            form.save()
-
-            messages.success(request, "User created successfully.")
-
-            return redirect("web_users")
-
-    else:
-        form = UserCreateForm(request_user=request.user)
-
-    return render(request, "users/create.html", {"form": form})
+    """Host the React account creation form."""
+    return account_screen(request, "create", "account_create_form", "account_create")
 
 
+@never_cache
 @church_admin_required
+@require_GET
 def user_edit(request, user_id):
-    """Update an authorized user account without exposing password fields."""
+    """Check scope before hosting the React account editor."""
+    get_object_or_404(user_queryset_for_user(request.user), pk=user_id)
+    return account_screen(request, "edit", "account_update_form", "account_update", user_id)
 
-    user = get_object_or_404(user_queryset_for_user(request.user), id=user_id)
 
-    if request.method == "POST":
-        form = UserForm(request.POST, instance=user, request_user=request.user)
-
-        if form.is_valid():
-            form.save()
-
-            messages.success(request, "User updated successfully.")
-
-            return redirect("web_users")
-
-    else:
-        form = UserForm(instance=user, request_user=request.user)
-
-    return render(request, "users/edit.html", {"form": form, "user_obj": user})
+def legacy_account_action(request, user_id, action):
+    """Keep existing POST action URLs using the same scoped account service."""
+    account = get_object_or_404(user_queryset_for_user(request.user), pk=user_id)
+    try:
+        messages.success(request, perform_account_action(request, account, action))
+    except HttpError as error:
+        messages.error(request, str(error))
+    return redirect("web_users")
 
 
 @church_admin_required
 @require_POST
 def user_reset_password(request, user_id):
-    """Send a secure password-reset link without replacing the password directly."""
-
-    user = get_object_or_404(user_queryset_for_user(request.user), id=user_id)
-    if not user.email:
-        messages.error(
-            request,
-            f"Add an email address for {user.full_name} before sending a reset link.",
-        )
-        return redirect("web_users")
-
-    reset_form = PasswordResetForm({"email": user.email})
-    if not reset_form.is_valid():
-        messages.error(request, "The password reset request could not be created.")
-        return redirect("web_users")
-
-    reset_form.save(
-        request=request,
-        use_https=request.is_secure(),
-        email_template_name="users/password_reset_email.txt",
-        subject_template_name="users/password_reset_subject.txt",
-    )
-    create_audit_log(
-        user=request.user,
-        church=user.church,
-        action="PASSWORD_RESET",
-        description=f"Sent a password reset link to user {user.full_name}.",
-        entity_type="User",
-        entity_id=user.id,
-        request=request,
-    )
-
-    messages.success(request, f"Password reset link sent to {user.full_name}.")
-
-    return redirect("web_users")
+    """Request a reset for exactly one authorized user."""
+    return legacy_account_action(request, user_id, "reset")
 
 
 @church_admin_required
 @require_POST
 def user_activate(request, user_id):
-    """Reactivate an authorized account through a POST-only operation."""
-
-    user = get_object_or_404(user_queryset_for_user(request.user), id=user_id)
-    user.is_active = True
-    user.save()
-
-    messages.success(request, f"{user.full_name} activated successfully.")
-
-    return redirect("web_users")
+    """Activate one authorized account."""
+    return legacy_account_action(request, user_id, "activate")
 
 
 @church_admin_required
 @require_POST
 def user_deactivate(request, user_id):
-    """Deactivate an authorized account and trigger API-session revocation."""
-
-    user = get_object_or_404(user_queryset_for_user(request.user), id=user_id)
-
-    if user == request.user:
-        messages.error(request, "You cannot deactivate your own account.")
-        return redirect("web_users")
-
-    user.is_active = False
-    user.save()
-
-    messages.success(request, f"{user.full_name} deactivated successfully.")
-
-    return redirect("web_users")
+    """Deactivate one authorized account without allowing self-deactivation."""
+    return legacy_account_action(request, user_id, "deactivate")
 
 
+@never_cache
 @login_required(login_url="login")
+@require_GET
 def profile_view(request):
-    """Display and update the signed-in user's profile and optional photo."""
-
-    if request.method == "POST":
-        form = ProfileUpdateForm(request.POST, request.FILES, instance=request.user)
-
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Profile updated successfully.")
-            return redirect("web_profile")
-    else:
-        form = ProfileUpdateForm(instance=request.user)
-
-    return render(request, "profile/detail.html", {"form": form})
+    """Host the signed-in user's React profile, including member accounts."""
+    return account_screen(request, "profile", "account_profile", "account_profile_update")
 
 
 @login_required(login_url="login")
 def profile_picture_view(request):
     """Return the signed-in user's private profile image response."""
-
     return profile_picture_response(request.user)
 
 
+@never_cache
 @login_required(login_url="login")
+@require_GET
 def change_password_view(request):
-    """Change the current password while preserving the browser session."""
-
-    if request.method == "POST":
-        form = PasswordChangeForm(request.user, request.POST)
-
-        if form.is_valid():
-            user = form.save()
-            update_session_auth_hash(request, user)
-
-            messages.success(request, "Password changed successfully.")
-            return redirect("web_profile")
-    else:
-        form = PasswordChangeForm(request.user)
-
-    return render(request, "profile/change_password.html", {"form": form})
+    """Host the React password-change form."""
+    return account_screen(request, "password", "account_password_form", "account_password_change")

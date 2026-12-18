@@ -141,6 +141,8 @@ When dependencies change, rebuild the image with `make up` or `make dev`.
 The React migration starts with public authentication. `frontend/src/login.jsx`
 owns the sign-in screen and submits JSON to Django at `/web-api/session/login/`.
 Django serves the asset shell and keeps session authentication and CSRF checks.
+See [the web migration inventory and API rollout](docs/WEB_REACT_MIGRATION.md)
+for the remaining modules and their backend contracts.
 `frontend/src/registration.jsx` renders the public registration form and submits
 multipart data to `/web-api/members/register/`. Django supplies the field choices,
 validates both forms, handles sessions, and enforces member approval. Staff pages still use Django

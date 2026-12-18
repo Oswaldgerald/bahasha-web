@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from "react";
 import {FileCheck, FileSpreadsheet, FolderOpen, Save, ScanLine, X} from "lucide-react";
 import {csrfToken, memberRequest} from "./memberTransfer";
+import {DateField} from "../dateField";
 
 const labels = {
     q: ["Search", "Tafuta"], church: ["Church", "Kanisa"], member: ["Member", "Msharika"],
@@ -37,6 +38,7 @@ export function ContributionField({name, field, value, onChange, errors}) {
         {field.disabled ? <input id={id} readOnly value={field.choices.find(([key]) => key === value)?.[1] ?? "Not assigned"} />
             : field.kind === "select" ? <SearchSelect {...props} field={field} initial={value} onChange={onChange} />
             : field.kind === "textarea" ? <textarea {...props} rows={3} value={value} onChange={event => onChange(event.target.value)} />
+            : field.kind === "date" ? <DateField {...props} label={label} value={value ?? ""} onChange={onChange} />
             : <input {...props} type={field.kind} value={value} step={name === "amount" ? "0.01" : undefined}
                 min={name === "amount" ? "0.01" : undefined} placeholder={name === "q" ? "Name, Bahasha number, or reference" : undefined}
                 maxLength={name === "q" ? 120 : field.max_length ?? undefined} onChange={event => onChange(event.target.value)} />}

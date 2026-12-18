@@ -1,6 +1,8 @@
 import React, {useEffect, useRef, useState} from "react";
 import {ArrowLeft, ArrowRight, Eye, EyeOff, Save, UserRound} from "lucide-react";
 import {sections} from "./memberFields";
+import {DateField} from "../dateField";
+import {clearChoiceError, focusInvalidChoice} from "./choiceValidation";
 import {csrfToken, memberRequest} from "./memberTransfer";
 
 export function Errors({messages, id}) {
@@ -12,18 +14,21 @@ function Choice({spec, value, onChange, ...props}) {
     const initialValue = useRef(value);
     useEffect(() => {
         const select = ref.current;
-        const searchable = ["church", "jumuiya", "phone_country_code"].includes(props.name);
-        if (!window.Choices || spec.disabled || (spec.kind !== "multiple" && !searchable)) return;
+        if (!window.Choices || spec.disabled) return;
         const widget = new window.Choices(select, {
             allowHTML: false, shouldSort: false, removeItemButton: spec.kind === "multiple",
+            searchEnabled: spec.kind === "multiple" || spec.choices.length > 5,
             itemSelectText: "", searchPlaceholderValue: "Search / Tafuta", noResultsText: "No matches / Hakuna matokeo",
             labelId: props.id + "-label",
         });
         return () => widget.destroy();
     }, []);
     return <select ref={ref} {...props} multiple={spec.kind === "multiple"} defaultValue={initialValue.current}
-        onChange={event => onChange(spec.kind === "multiple"
-            ? Array.from(event.target.selectedOptions, option => option.value) : event.target.value)}>
+        onInvalid={focusInvalidChoice} onChange={event => {
+            clearChoiceError(event);
+            onChange(spec.kind === "multiple"
+                ? Array.from(event.target.selectedOptions, option => option.value) : event.target.value);
+        }}>
         {spec.choices.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
     </select>;
 }
@@ -43,6 +48,7 @@ function Field({definition: [name, label, sw], spec, value, messages, onChange})
             {["select", "multiple"].includes(spec.kind)
                 ? <Choice {...props} spec={spec} value={value} onChange={onChange} />
                 : spec.kind === "textarea" ? <textarea {...props} rows={3} maxLength={spec.max_length ?? undefined} value={value} onChange={event => onChange(event.target.value)} />
+                : spec.kind === "date" ? <DateField {...props} label={label} value={value ?? ""} onChange={onChange} />
                 : <div className={spec.kind === "password" ? "member-password" : undefined}>
                     <input {...props} type={name === "phone_number" ? "tel" : show ? "text" : spec.kind} value={value}
                         maxLength={spec.max_length ?? undefined}

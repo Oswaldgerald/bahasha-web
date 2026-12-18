@@ -350,7 +350,7 @@ class MemberRegistrationForm(MemberCreateForm):
         """Remove staff-only fields and default to the only active church."""
         super().__init__(*args, **kwargs)
         public_fields = {
-            "church", "full_name", "phone_country_code", "phone_number", "email",
+            "church", "jumuiya", "full_name", "phone_country_code", "phone_number", "email",
             "username", "password", "password_confirmation", "gender", "marital_status",
             "profile_picture",
             *PROFILE_FIELDS,
@@ -372,6 +372,7 @@ class MemberRegistrationForm(MemberCreateForm):
                 "data-label-id": f"{self[name].id_for_label}_label",
             })
         self.fields["church"].empty_label = "Choose a church / Chagua kanisa"
+        self.fields["jumuiya"].empty_label = "Choose Jumuiya / Chagua jumuiya"
         for name in ("is_baptized", "is_confirmed", "volunteer_interest"):
             self.fields[name].widget.choices = [
                 ("unknown", "Not specified / Haijabainishwa"),
@@ -384,6 +385,7 @@ class MemberRegistrationForm(MemberCreateForm):
             self.initial["church"] = church_ids[0]
             self.fields["church"].disabled = True
             self.fields["church"].empty_label = None
+            self.fields["jumuiya"].queryset = Jumuiya.objects.filter(church_id=church_ids[0], is_active=True)
 
     def clean_profile_picture(self):
         """Use the verified image type for the public upload's stored extension."""

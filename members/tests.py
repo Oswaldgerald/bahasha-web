@@ -546,6 +546,40 @@ class MemberRegistrationTests(TestCase):
         self.assertContains(response, self.church.church_name)
         self.assertContains(response, self.inactive_church.church_name)
 
+    def test_public_jumuiya_choices_include_only_active_communities_of_active_churches(self):
+        local = Jumuiya.objects.create(church=self.church, name="St Monica")
+        Jumuiya.objects.create(church=self.church, name="Closed community", is_active=False)
+        Jumuiya.objects.create(church=self.inactive_church, name="Inactive church community")
+        config = self.client.get(self.url).context["registration_data"]
+        self.assertIn("jumuiya", config["fields"])
+        self.assertEqual(config["fixedChurch"], str(self.church.pk))
+        self.assertEqual(config["communities"], {str(self.church.pk): [[str(local.pk), local.name]]})
+
+    def test_online_and_in_person_registrations_can_select_a_jumuiya(self):
+        local = Jumuiya.objects.create(church=self.church, name="St Monica")
+        for online in (False, True):
+            with self.subTest(online=online):
+                username = f"applicant-{online}"
+                payload = self.payload | {
+                    "jumuiya": local.pk, "username": username,
+                    "phone_number": "712300879" if online else self.payload["phone_number"],
+                }
+                if online:
+                    payload["participates_online_only"] = "on"
+                response = self.client.post(self.submit_url, payload)
+                self.assertEqual(response.status_code, 201, response.json())
+                member = Member.objects.get(user__username=username)
+                self.assertEqual(member.jumuiya, local)
+                self.assertEqual(member.participates_online_only, online)
+
+    def test_registration_rejects_jumuiya_from_another_church(self):
+        self.inactive_church.is_active = True
+        self.inactive_church.save(update_fields=["is_active"])
+        other = Jumuiya.objects.create(church=self.inactive_church, name="Other community")
+        response = self.client.post(self.submit_url, self.payload | {"church": self.church.pk, "jumuiya": other.pk})
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("jumuiya", response.json()["errors"])
+
     def test_registration_confirmation_mounts_react_only_after_submission(self):
         complete = reverse("member_registration_complete")
         self.assertRedirects(self.client.get(complete), self.url)

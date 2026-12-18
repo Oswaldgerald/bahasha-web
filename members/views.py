@@ -39,8 +39,14 @@ def member_registration(request):
     form = MemberRegistrationForm()
     choices = {}
     for name, field in form.fields.items():
-        if hasattr(field.widget, "choices") and not field.disabled:
+        if name != "jumuiya" and hasattr(field.widget, "choices") and not field.disabled:
             choices[name] = [[str(value), str(label)] for value, label in field.widget.choices]
+    communities = {}
+    active_churches = form.fields["church"].queryset
+    for church_id, pk, name in Jumuiya.objects.filter(
+        church__in=active_churches, is_active=True,
+    ).values_list("church_id", "pk", "name"):
+        communities.setdefault(str(church_id), []).append([str(pk), name])
     return render(request, "members/register.html", {"registration_data": {
         "available": form.has_active_church,
         "fields": {
@@ -52,6 +58,8 @@ def member_registration(request):
             for name, field in form.fields.items() if not field.disabled
         },
         "choices": choices,
+        "communities": communities,
+        "fixedChurch": str(form.initial.get("church") or ""),
         "countryCode": str(form["phone_country_code"].value() or ""),
         "csrfToken": get_token(request),
         "submitUrl": reverse("web_member_registration_create"),

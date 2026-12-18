@@ -1,5 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { ArrowLeft, ArrowRight, Check, Send } from "lucide-react";
+import { DateField } from "./dateField";
 
 const steps = [
     ["Personal details", "Taarifa binafsi", [
@@ -12,6 +14,7 @@ const steps = [
     ]],
     ["Church information", "Taarifa za kanisa", [
         ["church", "Church", "Kanisa"],
+        ["jumuiya", "Jumuiya", "Community"],
         ["is_baptized", "Baptized", "Ubatizo"],
         ["baptism_date", "Baptism date", "Tarehe ya ubatizo", "date", "is_baptized"],
         ["is_confirmed", "Confirmed", "Kipaimara"],
@@ -48,13 +51,14 @@ const residenceStep = 3;
 
 function SearchSelect({ options, initial, hint, ...props }) {
     const ref = useRef(null);
-    useEffect(() => {
+    useLayoutEffect(() => {
         const select = ref.current;
         if (!window.Choices) return;
         const choices = new window.Choices(select, {
             allowHTML: false, shouldSort: false, itemSelectText: "",
             labelId: select.id + "-label",
-            searchPlaceholderValue: hint, noResultsText: "No matches / Hakuna matokeo",
+            searchEnabled: options.length > 5,
+            searchPlaceholderValue: hint || "Search / Tafuta", noResultsText: "No matches / Hakuna matokeo",
         });
         select.choicesInstance = choices;
         return () => {
@@ -62,12 +66,12 @@ function SearchSelect({ options, initial, hint, ...props }) {
             delete select.choicesInstance;
         };
     }, [hint]);
-    return <select ref={ref} defaultValue={initial} {...props}>
+    return <div className="registration-select"><select ref={ref} defaultValue={initial} {...props}>
         {options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-    </select>;
+    </select></div>;
 }
 
-function Field({ definition, config, answers, errors }) {
+function Field({ definition, config, answers, errors, church }) {
     const [name, label, sw, type = "text", condition] = definition;
     const [showPassword, setShowPassword] = useState(false);
     const spec = config.fields[name];
@@ -75,8 +79,12 @@ function Field({ definition, config, answers, errors }) {
     const messages = errors[name] || [];
     const hidden = Boolean(condition && answers[condition] !== "true" && !messages.length);
     const id = "id_" + name;
+    const communities = config.communities?.[church] ?? [];
+    const options = name === "jumuiya" ? [["", !church ? "Choose a church first / Chagua kanisa kwanza"
+        : communities.length ? "Choose Jumuiya / Chagua jumuiya" : "No Jumuiya available / Hakuna jumuiya"], ...communities]
+        : config.choices[name];
     const props = {
-        id, name, required: spec.required, disabled: hidden,
+        id, name, required: spec.required, disabled: hidden || (name === "jumuiya" && !communities.length),
         "aria-invalid": messages.length ? true : undefined,
         "aria-describedby": messages.length ? id + "-errors" : undefined,
     };
@@ -88,9 +96,10 @@ function Field({ definition, config, answers, errors }) {
         </label> : <>
             <label id={id + "-label"} htmlFor={id}>{caption}</label>
             <div className="auth-input-wrap auth-registration-input">
-                {config.choices[name] ? <SearchSelect {...props} options={config.choices[name]} hint={spec.searchHint}
-                    initial={name === "phone_country_code" ? config.countryCode : config.choices[name][0]?.[0]} />
+                {options ? <SearchSelect key={name === "jumuiya" ? church : name} {...props} options={options} hint={spec.searchHint}
+                    initial={name === "phone_country_code" ? config.countryCode : options[0]?.[0]} />
                 : type === "textarea" ? <textarea {...props} maxLength={spec.maxLength ?? undefined} rows={2} />
+                : type === "date" ? <DateField {...props} label={label} />
                 : <input {...props} type={type === "password" && showPassword ? "text" : type}
                     maxLength={spec.maxLength ?? undefined}
                     autoComplete={name === "username" ? "username" : type === "password" ? "new-password" : undefined}
@@ -110,6 +119,7 @@ function Field({ definition, config, answers, errors }) {
 
 function Registration({ config }) {
     const [current, setCurrent] = useState(0);
+    const [church, setChurch] = useState(config.fixedChurch);
     const [answers, setAnswers] = useState({});
     const [errors, setErrors] = useState({});
     const [notice, setNotice] = useState("");
@@ -119,10 +129,12 @@ function Registration({ config }) {
     const last = current === steps.length - 1;
 
     function goTo(index) {
-        focus.current = true;
         if (index === current) {
             formRef.current.querySelectorAll("legend")[index].focus();
-        } else setCurrent(index);
+        } else {
+            focus.current = true;
+            setCurrent(index);
+        }
     }
 
     useEffect(() => {
@@ -184,7 +196,7 @@ function Registration({ config }) {
         }
     }
 
-    const renderField = (definition) => <Field key={definition[0]} {...{ definition, config, answers, errors }} />;
+    const renderField = (definition) => <Field key={definition[0]} {...{ definition, config, answers, errors, church }} />;
     return <main className="auth-shell">
         <section className="login-card" aria-labelledby="auth-title">
             <header>
@@ -195,6 +207,10 @@ function Registration({ config }) {
             {!config.available ? <p>Registration is unavailable. Contact your church office.</p> :
                 <form ref={formRef} className="auth-form react-registration-form" noValidate onSubmit={submit}
                     onChange={({ target }) => {
+                        if (target.name === "church") {
+                            setChurch(target.value);
+                            setErrors(({ jumuiya, ...remaining }) => remaining);
+                        }
                         if (target.name === "is_baptized" || target.name === "is_confirmed") {
                             setAnswers((previous) => ({ ...previous, [target.name]: target.value }));
                             const date = target.name === "is_baptized" ? "baptism_date" : "confirmation_date";
@@ -207,7 +223,18 @@ function Registration({ config }) {
                             <strong>Step {current + 1} of {steps.length}</strong>
                             <span lang="sw">Hatua ya {current + 1} kati ya {steps.length}</span>
                         </p>
-                        <progress value={current + 1} max={steps.length} aria-label="Registration progress" />
+                        <ol className="registration-stepper" aria-label="Registration steps">
+                            {steps.map(([label, sw], index) => <li key={label}>
+                                <button type="button" disabled={busy || index > current}
+                                    aria-current={index === current ? "step" : undefined}
+                                    data-complete={index < current || undefined}
+                                    aria-label={`Step ${index + 1}: ${label}`}
+                                    onClick={() => goTo(index)}>
+                                    <span className="registration-step-marker" aria-hidden="true">{index < current ? <Check /> : index + 1}</span>
+                                    <span className="registration-step-label">{label}<small lang="sw">{sw}</small></span>
+                                </button>
+                            </li>)}
+                        </ol>
                     </div>
                     {notice && <p className="auth-alert auth-alert-error" role="alert">{notice}</p>}
                     {steps.map(([label, sw, fields], index) => <fieldset key={label} className="auth-registration-section" hidden={current !== index}>
@@ -227,8 +254,10 @@ function Registration({ config }) {
                     </p>}
                     <div className="auth-registration-actions">
                         {current === 0 ? <a className="btn-secondary" href={config.loginUrl}>
+                            <ArrowLeft aria-hidden="true" />
                             <span>Back to sign in<small lang="sw">Rudi kuingia</small></span>
                         </a> : <button type="button" className="btn-secondary" disabled={busy} onClick={() => goTo(current - 1)}>
+                            <ArrowLeft aria-hidden="true" />
                             <span>Back<small lang="sw">Rudi</small></span>
                         </button>}
                         {current === educationStep && <button type="button" className="btn-secondary" onClick={() => {
@@ -236,9 +265,11 @@ function Registration({ config }) {
                             advance();
                         }}><span>Skip<small lang="sw">Ruka</small></span></button>}
                         {last ? <button key="submit" type="submit" className="btn-primary" disabled={busy}>
+                            <Send aria-hidden="true" />
                             <span>{busy ? "Submitting..." : "Submit registration"}<small lang="sw">Tuma ombi</small></span>
                         </button> : <button key="continue" type="button" className="btn-primary" onClick={advance}>
                             <span>Continue<small lang="sw">Endelea</small></span>
+                            <ArrowRight aria-hidden="true" />
                         </button>}
                     </div>
                 </form>}

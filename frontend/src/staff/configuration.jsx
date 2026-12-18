@@ -1,7 +1,8 @@
 import React, {useEffect, useRef, useState} from "react";
 import {createRoot} from "react-dom/client";
-import {Check, ChevronLeft, ChevronRight, ListFilter, Plus, Save, SquarePen} from "lucide-react";
+import {Check, ChevronDown, ChevronLeft, ChevronRight, ListFilter, LockKeyhole, Plus, Save, SquarePen} from "lucide-react";
 import {StaffShell} from "./shell";
+import {clearChoiceError, focusInvalidChoice} from "./choiceValidation";
 import {csrfToken, memberRequest} from "./memberTransfer";
 
 const root = document.getElementById("staff-root");
@@ -33,16 +34,19 @@ function FieldErrors({messages, id}) {
 function SearchSelect({choices, initial, searchable = false, ...props}) {
     const ref = useRef(null);
     useEffect(() => {
-        if (!searchable || props.disabled || !window.Choices) return;
+        if (props.disabled || !window.Choices) return;
         const widget = new window.Choices(ref.current, {
             allowHTML: false, shouldSort: false, itemSelectText: "",
-            labelId: props.id + "-label", searchPlaceholderValue: "Search / Tafuta",
+            labelId: props.id + "-label", searchEnabled: searchable || choices.length > 5,
+            searchPlaceholderValue: "Search / Tafuta", noResultsText: "No matches / Hakuna matokeo",
         });
         return () => widget.destroy();
     }, [searchable, props.disabled, props.id]);
-    return <select ref={ref} defaultValue={initial} {...props}>
+    const select = <select ref={ref} defaultValue={initial} {...props}
+        onInvalid={focusInvalidChoice} onChange={clearChoiceError}>
         {choices.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
     </select>;
+    return searchable ? select : <div className="config-native-select">{select}<ChevronDown aria-hidden="true" /></div>;
 }
 
 async function submitConfig(url, payload) {
@@ -112,10 +116,10 @@ function Directory({data, session, params}) {
             <div className="form-field"><label htmlFor="config-search">Search</label>
                 <input id="config-search" name="q" type="search" defaultValue={params.get("q") ?? ""} maxLength={120} />
             </div>
-            {data.kind_choices.length > 0 && <div className="form-field"><label htmlFor="config-kind">Group type</label>
+            {data.kind_choices.length > 0 && <div className="form-field"><label id="config-kind-label" htmlFor="config-kind">Group type</label>
                 <SearchSelect id="config-kind" name="kind" initial={params.get("kind") ?? ""} choices={[["", "All types"], ...data.kind_choices]} />
             </div>}
-            <div className="form-field"><label htmlFor="config-status">Status</label>
+            <div className="form-field"><label id="config-status-label" htmlFor="config-status">Status</label>
                 <SearchSelect id="config-status" name="status" initial={params.get("status") ?? ""}
                     choices={[["", "All statuses"], ["active", "Active"], ["inactive", "Inactive"]]} />
             </div>
@@ -171,7 +175,7 @@ function Editor({data}) {
     }
     return <form className="standard-form config-editor" onSubmit={save}>
         <h1 className="staff-member-title">{pageTitle}<small lang="sw">{screen.sw}</small></h1>
-        <section className="card standard-form-card">
+        <section className="card standard-form-card editor-panel">
             {Object.keys(errors).length > 0 && <div className="config-error" tabIndex={-1} ref={errorSummary} role="alert">
                 {errors.__all__ ? <FieldErrors messages={errors.__all__} /> : "Review the fields marked below."}
             </div>}
@@ -182,13 +186,16 @@ function Editor({data}) {
                     const props = {id, name, disabled: field.disabled, required: field.required,
                         "aria-invalid": Boolean(errors[name]), "aria-describedby": errors[name] ? id + "-errors" : undefined};
                     const labelContent = <>{label} <small className="field-translation" lang="sw">{sw}</small></>;
-                    return <div key={name} className={`form-field${field.kind === "textarea" ? " form-field-wide" : ""}`}>
+                    return <div key={name} className={`form-field${["textarea", "checkbox"].includes(field.kind) ? " form-field-wide" : ""}${field.kind === "checkbox" ? " editor-check-field" : ""}`}>
                         {field.kind === "checkbox" ? <label className="config-checkbox">
-                            <input {...props} type="checkbox" defaultChecked={field.value} /> {labelContent}
+                            <input {...props} type="checkbox" defaultChecked={field.value} /> <span>{labelContent}</span>
                         </label> : <>
                             <label htmlFor={id} id={id + "-label"}>{labelContent}</label>
                             {field.kind === "select" && field.disabled
-                                ? <input {...props} disabled={false} readOnly value={field.choices.find(([key]) => key === field.value)?.[1] ?? "No church assigned"} />
+                                ? <div className="config-locked-field">
+                                    <input {...props} disabled={false} readOnly value={field.choices.find(([key]) => key === field.value)?.[1] ?? "No church assigned"} />
+                                    <LockKeyhole aria-hidden="true" />
+                                </div>
                                 : field.kind === "select" ? <SearchSelect {...props} choices={field.choices} initial={field.value} searchable={name === "church"} />
                                 : field.kind === "textarea" ? <textarea {...props} rows={3} defaultValue={field.value} />
                                 : <input {...props} type={field.kind} maxLength={field.max_length ?? undefined} defaultValue={field.value} />}

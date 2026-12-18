@@ -107,6 +107,85 @@
 .config-editor {
     max-width: 900px;
     margin-inline: auto;
+    padding: 0;
+}
+
+.config-editor .editor-panel {
+    padding: 24px;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgb(26 39 52 / 6%);
+}
+
+.editor-panel .form-field {
+    min-width: 0;
+}
+
+.editor-panel :is(input, select, textarea)[aria-invalid="true"] {
+    border-color: var(--color-danger);
+}
+
+.editor-panel textarea {
+    resize: vertical;
+}
+
+.config-native-select,
+.config-locked-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.config-native-select select,
+.config-locked-field input {
+    grid-area: 1 / 1;
+    padding-inline-end: 40px;
+}
+
+.config-native-select select {
+    appearance: none;
+}
+
+.config-native-select:has(.choices) > svg {
+    display: none;
+}
+
+.config-locked-field input {
+    background: var(--color-surface-muted);
+    color: var(--color-text-muted);
+}
+
+:is(.config-native-select, .config-locked-field) > svg {
+    grid-area: 1 / 1;
+    align-self: center;
+    justify-self: end;
+    width: 16px;
+    height: 16px;
+    margin: 6px 12px 0 0;
+    color: var(--color-text-muted);
+    pointer-events: none;
+}
+
+.editor-panel .editor-check-field > label {
+    display: flex;
+    padding: 10px 12px;
+    min-height: 44px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-surface-muted);
+    cursor: pointer;
+}
+
+.editor-check-field > label > input {
+    flex: 0 0 18px;
+}
+
+.config-editor .config-editor-actions {
+    margin: 0;
+}
+
+@media (max-width: 700px) {
+    .config-editor .editor-panel {
+        padding: 16px;
+    }
 }
 
 .config-workspace h2 {

@@ -86,8 +86,8 @@ textarea {
 
 .choices__inner {
     align-items: center;
-    background: white;
-    border: 1px solid #ddd;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-strong);
     border-radius: 8px;
     box-sizing: border-box;
     display: flex;
@@ -101,6 +101,10 @@ textarea {
     box-shadow: 0 0 0 3px rgba(53, 102, 160, 0.14);
 }
 
+.choices[aria-invalid="true"] .choices__inner {
+    border-color: var(--color-danger);
+}
+
 .is-open .choices__inner {
     border-radius: 8px 8px 0 0;
 }
@@ -111,17 +115,28 @@ textarea {
 
 .choices__list--dropdown,
 .choices__list[aria-expanded] {
-    border-color: #d7d4e2;
+    border-color: var(--color-border-strong);
     border-radius: 0 0 8px 8px;
-    box-shadow: 0 12px 28px rgba(35, 25, 73, 0.14);
+    box-shadow: 0 10px 24px rgb(23 38 51 / 16%);
     margin-top: -1px;
     z-index: 25;
 }
 
 .choices__list--dropdown .choices__item--selectable.is-highlighted,
 .choices__list[aria-expanded] .choices__item--selectable.is-highlighted {
-    background: #eeeafc;
-    color: #1e4a7a;
+    background: var(--color-brand-soft);
+    color: var(--color-brand-strong);
+}
+
+.choices__list--dropdown .choices__item--selectable,
+.choices__list[aria-expanded] .choices__item--selectable {
+    min-height: 40px;
+    overflow-wrap: anywhere;
+}
+
+.choices__list--dropdown .choices__item.is-selected,
+.choices__list[aria-expanded] .choices__item.is-selected {
+    font-weight: 700;
 }
 
 .choices__input {

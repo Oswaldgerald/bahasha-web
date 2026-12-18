@@ -4,6 +4,8 @@ import {BadgeDollarSign, Building2, CalendarPlus, ChevronLeft, ChevronRight, Cir
     HandHeart, HeartHandshake, Landmark, ListFilter, LockKeyhole, Plus, Save, Scale, SquarePen,
     Tractor, UsersRound} from "lucide-react";
 import {StaffShell} from "./shell";
+import {DateField} from "../dateField";
+import {clearChoiceError, focusInvalidChoice} from "./choiceValidation";
 import {csrfToken, memberRequest} from "./memberTransfer";
 
 const root = document.getElementById("staff-root");
@@ -148,12 +150,14 @@ function Directory({data, workspace, refresh}) {
 function Select({field, value, onChange, ...props}) {
     const ref = useRef(null);
     useEffect(() => {
-        if (!window.Choices || !["church", ...relationships, "icon_key"].includes(props.name)) return;
+        if (!window.Choices) return;
         const instance = new window.Choices(ref.current, {allowHTML: false, shouldSort: false,
-            itemSelectText: "", searchPlaceholderValue: "Search / Tafuta", labelId: props.id + "-label"});
+            itemSelectText: "", searchEnabled: field.choices.length > 5,
+            searchPlaceholderValue: "Search / Tafuta", noResultsText: "No matches / Hakuna matokeo", labelId: props.id + "-label"});
         return () => instance.destroy();
     }, [props.name, props.id]);
-    return <select ref={ref} {...props} defaultValue={value} onChange={event => onChange(event.target.value)}>
+    return <select ref={ref} {...props} defaultValue={value} onInvalid={focusInvalidChoice}
+        onChange={event => {clearChoiceError(event); onChange(event.target.value);}}>
         {field.choices.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
     </select>;
 }
@@ -167,13 +171,15 @@ function FinanceField({name, field, value, errors, update}) {
     const [label, sw] = labels[name];
     const caption = <>{label} <small className="field-translation" lang="sw">{sw}</small></>;
     const props = {id, name, required: field.required, "aria-invalid": Boolean(errors), "aria-describedby": errors ? id + "-errors" : undefined};
-    return <div className={`form-field${field.kind === "textarea" ? " form-field-wide" : ""}`}>
+    return <div className={`form-field${field.kind === "textarea" ? " form-field-wide" : ""}${field.kind === "checkbox" ? " editor-check-field" : ""}`}>
         {field.kind === "checkbox" ? <label className="config-checkbox"><input {...props} type="checkbox" checked={value}
             onChange={event => update(event.target.checked)} /> {caption}</label> : <>
             <label id={id + "-label"} htmlFor={id}>{caption}</label>
             {field.disabled ? <input id={id} readOnly value={field.choices.find(([option]) => option === value)?.[1] ?? "Not assigned"} />
                 : field.kind === "select" ? <Select {...props} field={field} value={value} onChange={update} />
                 : field.kind === "textarea" ? <textarea {...props} rows={3} value={value} onChange={event => update(event.target.value)} />
+                : field.kind === "date" ? <DateField {...props} label={label} value={value ?? ""}
+                    onChange={update} />
                 : <input {...props} type={field.kind} value={value || (field.kind === "color" ? "#1e4a7a" : "")}
                     step={moneyFields.has(name) ? "0.01" : undefined} min={moneyFields.has(name) ? 0 : undefined}
                     maxLength={field.max_length ?? undefined} onChange={event => update(event.target.value)} />}
@@ -246,7 +252,7 @@ function Editor({data}) {
 
     return <form className="standard-form config-editor" onSubmit={save}>
         <h1 className="staff-member-title">{pageTitle}<small lang="sw">{translation}</small></h1>
-        <section className="card standard-form-card">
+        <section className="card standard-form-card editor-panel">
             {kind === "categories" && <div className="finance-card-preview">
                 <span className="finance-color" style={{color: values.theme_color}}><CardIcon aria-hidden="true" /></span>
                 <strong>{values.name_sw || values.name || "Mobile card"}</strong>

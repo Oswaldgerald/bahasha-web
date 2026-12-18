@@ -1,0 +1,230 @@
+.date-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.date-field > input[type="text"] {
+    grid-area: 1 / 1;
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+    padding-inline-end: 48px;
+}
+
+.date-field-picker {
+    align-self: end;
+    justify-self: end;
+    grid-area: 1 / 1;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin: 0 1px 1px 0;
+    padding: 0;
+    border: 0;
+    border-inline-start: 1px solid var(--color-border);
+    border-radius: 0 7px 7px 0;
+    background: var(--color-surface-muted);
+    color: var(--color-brand);
+    cursor: pointer;
+}
+
+.date-field-picker svg {
+    width: 18px;
+    height: 18px;
+}
+
+.date-field-picker:not(:disabled):hover {
+    background: var(--color-brand-soft);
+}
+
+.date-field-picker:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: -3px;
+}
+
+.date-field-picker:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.date-field > input[aria-invalid="true"] {
+    border-color: var(--color-danger);
+}
+
+.auth-registration-input .date-field {
+    width: 100%;
+}
+
+.auth-registration-input .date-field-picker {
+    height: 52px;
+}
+
+.date-calendar {
+    box-sizing: border-box;
+    width: min(350px, calc(100% - 24px));
+    max-height: calc(100% - 24px);
+    padding: 0;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    box-shadow: 0 16px 56px rgb(23 38 51 / 28%);
+}
+
+.date-calendar::backdrop {
+    background: rgb(20 33 45 / 35%);
+}
+
+.date-calendar-content {
+    padding: 14px;
+}
+
+.date-calendar-header,
+.date-calendar-actions,
+.date-calendar .rdp-month_caption,
+.date-calendar .rdp-dropdowns,
+.date-calendar .rdp-nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.date-calendar-header {
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+
+.date-calendar button {
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--color-brand);
+    min-height: 36px;
+    font: inherit;
+    cursor: pointer;
+}
+
+.date-calendar :is(button, select):focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: -2px;
+}
+
+.date-calendar button:not(:disabled):hover {
+    background: var(--color-brand-soft);
+}
+
+.date-calendar button:disabled {
+    opacity: .4;
+    cursor: default;
+}
+
+.date-calendar .rdp-month {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+}
+
+.date-calendar .rdp-nav {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.date-calendar .rdp-month_grid {
+    grid-column: 1 / -1;
+    grid-row: 2;
+}
+
+.date-calendar .rdp-month_caption {
+    grid-column: 1;
+    grid-row: 1;
+    min-height: 38px;
+}
+
+.date-calendar .rdp-dropdowns {
+    min-width: 0;
+}
+
+.date-calendar .rdp-dropdown_root {
+    min-width: 0;
+}
+
+.date-calendar .rdp-caption_label {
+    display: none;
+}
+
+.date-calendar select {
+    display: block;
+    width: 100%;
+    min-height: 36px;
+    margin: 0;
+    padding: 4px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 6px;
+    background: var(--color-surface-muted);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 13px;
+}
+
+.date-calendar .rdp-month_grid {
+    width: 100%;
+    table-layout: fixed;
+    border-spacing: 2px;
+    text-align: center;
+}
+
+.date-calendar :is(th, td) {
+    padding: 0;
+}
+
+.date-calendar .rdp-weekday {
+    color: var(--color-text-muted);
+    font-size: 12px;
+    height: 28px;
+}
+
+.date-calendar .rdp-day_button {
+    width: 100%;
+    padding: 0;
+    color: var(--color-text);
+}
+
+.date-calendar .rdp-today .rdp-day_button {
+    box-shadow: inset 0 0 0 1px var(--color-brand);
+}
+
+.date-calendar .rdp-selected .rdp-day_button,
+.date-calendar .rdp-selected .rdp-day_button:hover {
+    background: var(--color-brand);
+    color: white;
+}
+
+.date-calendar :is(.rdp-button_previous, .rdp-button_next, .date-calendar-dismiss) {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    padding: 0;
+}
+
+.date-calendar button svg {
+    width: 17px;
+    height: 17px;
+    fill: currentColor;
+}
+
+.date-calendar .date-calendar-dismiss svg {
+    fill: none;
+}
+
+.date-calendar-actions {
+    justify-content: space-between;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--color-border);
+}
+
+.date-calendar-actions span {
+    margin-inline-start: 4px;
+    font-size: 12px;
+    color: var(--color-text-muted);
+}

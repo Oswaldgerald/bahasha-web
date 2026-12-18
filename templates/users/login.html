@@ -1,85 +1,18 @@
-{% extends "users/auth_base.html" %}
 {% load static %}
-
-{% block title %}Sign in | Bahasha{% endblock %}
-{% block heading %}Welcome back{% endblock %}
-{% block subtitle %}Sign in to manage your church community and contributions.{% endblock %}
-{% block page_modifier %} auth-sign-in-page{% endblock %}
-{% block extra_js %}<script src="{% static 'frontend/login.js' %}" defer></script>{% endblock %}
-
-{% block page_actions %}
-<a class="btn-secondary auth-register-button" href="{% url 'member_registration' %}">
-    <i data-lucide="user-plus" aria-hidden="true"></i>
-    <span lang="sw">Jisajili</span><span class="auth-register-translation">Register</span>
-</a>
-{% endblock %}
-
-{% block content %}
-{{ login_data|json_script:"login-data" }}
-<div id="react-login">
-<form method="post" class="auth-form" novalidate>
-    {% csrf_token %}
-    <input type="hidden" name="next" value="{{ next }}">
-
-    <div class="auth-field">
-        <label for="id_username">Username <span>Jina la mtumiaji</span></label>
-        <div class="auth-input-wrap">
-            <i data-lucide="user" aria-hidden="true"></i>
-            <input
-                id="id_username"
-                type="text"
-                name="username"
-                value="{{ username }}"
-                autocomplete="username"
-                autocapitalize="none"
-                placeholder="Enter your username"
-                required
-                autofocus
-            >
-        </div>
-    </div>
-
-    <div class="auth-field">
-        <label for="id_password">Password <span>Nenosiri</span></label>
-        <div class="auth-input-wrap">
-            <i data-lucide="lock-keyhole" aria-hidden="true"></i>
-            <input
-                id="id_password"
-                type="password"
-                name="password"
-                autocomplete="current-password"
-                placeholder="Enter your password"
-                required
-            >
-            <button
-                type="button"
-                class="password-toggle"
-                data-password-toggle="id_password"
-                aria-label="Show password"
-                aria-pressed="false"
-            >
-                <i data-lucide="eye" aria-hidden="true"></i>
-            </button>
-        </div>
-    </div>
-
-    <div class="auth-options">
-        <label class="auth-checkbox" for="id_remember_me">
-            <input id="id_remember_me" type="checkbox" name="remember_me">
-            <span>Keep me signed in</span>
-        </label>
-        <a href="{{ password_reset_url }}">Forgot password?</a>
-    </div>
-
-    <button type="submit" class="btn-primary auth-submit">
-        <span>Sign in</span>
-        <i data-lucide="arrow-right" aria-hidden="true"></i>
-    </button>
-
-    <p class="auth-help">
-        <i data-lucide="shield-check" aria-hidden="true"></i>
-        <span>Use only your assigned Bahasha account. Contact your church administrator if you need account access.</span>
-    </p>
-</form>
-</div>
-{% endblock %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign in | Bahasha</title>
+    <link rel="stylesheet" href="{% static 'css/base.css' %}">
+    <link rel="stylesheet" href="{% static 'css/auth.css' %}">
+    <script src="{% static 'vendor/lucide/lucide.min.js' %}" defer></script>
+    <script src="{% static 'frontend/login.js' %}" defer></script>
+</head>
+<body class="auth-page auth-sign-in-page">
+    {{ login_data|json_script:"login-data" }}
+    <div id="react-login"></div>
+    <noscript>Enable JavaScript to sign in to Bahasha.</noscript>
+</body>
+</html>

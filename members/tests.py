@@ -417,8 +417,7 @@ class MemberRegistrationTests(TestCase):
 
     def test_login_links_to_registration_and_prefills_only_active_church(self):
         login = self.client.get(reverse("login"))
-        self.assertContains(login, f'class="btn-secondary auth-register-button" href="{self.url}"')
-        self.assertContains(login, '<span lang="sw">Jisajili</span>', html=True)
+        self.assertEqual(login.context["login_data"]["registerUrl"], self.url)
         response = self.client.get(self.url)
         self.assertContains(response, "Usajili wa msharika")
         self.assertContains(response, "frontend/registration.js")

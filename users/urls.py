@@ -8,6 +8,7 @@ from . import views
 urlpatterns = [
     path("", views.login_view, name="root_login"),
     path("login/", views.login_view, name="login"),
+    path("web-api/session/login/", views.web_session_login, name="web_session_login"),
     path("register/", member_views.member_registration, name="member_registration"),
     path("register/complete/", member_views.member_registration_complete, name="member_registration_complete"),
     path("logout/", views.logout_view, name="logout"),

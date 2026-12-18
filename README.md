@@ -138,8 +138,9 @@ When dependencies change, rebuild the image with `make up` or `make dev`.
 
 ## Frontend Structure
 
-The React migration starts with public authentication. The sign-in form is
-rendered by `frontend/src/login.jsx` with a server-rendered fallback.
+The React migration starts with public authentication. `frontend/src/login.jsx`
+owns the sign-in screen and submits JSON to Django at `/web-api/session/login/`.
+Django serves the asset shell and keeps session authentication and CSRF checks.
 `frontend/src/registration.jsx` owns registration step navigation and conditional
 fields. Django still renders the registration inputs, validates both forms,
 handles sessions, and enforces member approval. Staff pages still use Django

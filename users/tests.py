@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from PIL import Image
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.test import override_settings
 from django.urls import reverse
 
@@ -25,46 +25,44 @@ class SessionAuthenticationTests(TestCase):
             email="admin@example.com",
         )
 
+    def sign_in(self, payload):
+        return self.client.post(reverse("web_session_login"), payload, content_type="application/json")
+
     def test_login_redirects_to_dashboard(self):
-        response = self.client.post(
-            reverse("login"),
+        response = self.sign_in(
             {"username": "admin", "password": "strong-test-password"},
         )
 
-        self.assertRedirects(response, reverse("web_dashboard"))
+        self.assertEqual(response.json(), {"redirect": reverse("web_dashboard")})
 
     def test_invalid_login_renders_error(self):
-        response = self.client.post(
-            reverse("login"),
+        response = self.sign_in(
             {"username": "admin", "password": "wrong-password"},
         )
 
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Invalid username or password.")
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json(), {"error": "Invalid username or password."})
 
     def test_login_without_remember_me_expires_at_browser_close(self):
-        self.client.post(
-            reverse("login"),
+        self.sign_in(
             {"username": "admin", "password": "strong-test-password"},
         )
 
         self.assertTrue(self.client.session.get_expire_at_browser_close())
 
     def test_login_with_remember_me_uses_persistent_session(self):
-        self.client.post(
-            reverse("login"),
+        self.sign_in(
             {
                 "username": "admin",
                 "password": "strong-test-password",
-                "remember_me": "on",
+                "remember_me": True,
             },
         )
 
         self.assertFalse(self.client.session.get_expire_at_browser_close())
 
     def test_login_honors_safe_next_destination(self):
-        response = self.client.post(
-            reverse("login"),
+        response = self.sign_in(
             {
                 "username": "admin",
                 "password": "strong-test-password",
@@ -72,11 +70,10 @@ class SessionAuthenticationTests(TestCase):
             },
         )
 
-        self.assertRedirects(response, reverse("web_profile"))
+        self.assertEqual(response.json(), {"redirect": reverse("web_profile")})
 
     def test_login_rejects_external_next_destination(self):
-        response = self.client.post(
-            reverse("login"),
+        response = self.sign_in(
             {
                 "username": "admin",
                 "password": "strong-test-password",
@@ -84,7 +81,7 @@ class SessionAuthenticationTests(TestCase):
             },
         )
 
-        self.assertRedirects(response, reverse("web_dashboard"))
+        self.assertEqual(response.json(), {"redirect": reverse("web_dashboard")})
 
     def test_member_login_redirects_to_profile(self):
         member = User.objects.create_user(
@@ -95,12 +92,23 @@ class SessionAuthenticationTests(TestCase):
             role="MEMBER",
         )
 
-        response = self.client.post(
-            reverse("login"),
+        response = self.sign_in(
             {"username": member.username, "password": "strong-test-password"},
         )
 
-        self.assertRedirects(response, reverse("web_profile"))
+        self.assertEqual(response.json(), {"redirect": reverse("web_profile")})
+
+    def test_session_login_requires_csrf(self):
+        client = Client(enforce_csrf_checks=True)
+        config = client.get(reverse("login")).context["login_data"]
+        payload = {"username": "admin", "password": "strong-test-password"}
+        url = reverse("web_session_login")
+        self.assertEqual(client.post(url, payload, content_type="application/json").status_code, 403)
+        response = client.post(
+            url, payload, content_type="application/json", HTTP_X_CSRFTOKEN=config["csrfToken"],
+        )
+        self.assertEqual(response.json(), {"redirect": reverse("web_dashboard")})
+        self.assertEqual(client.session["_auth_user_id"], str(self.user.pk))
 
     @override_settings(
         EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
@@ -120,8 +128,9 @@ class SessionAuthenticationTests(TestCase):
     def test_login_page_exposes_password_recovery(self):
         response = self.client.get(reverse("login"))
 
-        self.assertContains(response, "Forgot password?")
-        self.assertContains(response, reverse("password_reset"))
+        self.assertEqual(response.context["login_data"]["resetUrl"], reverse("password_reset"))
+        self.assertContains(response, 'id="react-login"')
+        self.assertNotContains(response, "<form")
 
     def test_logout_requires_post(self):
         self.client.force_login(self.user)

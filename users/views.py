@@ -1,15 +1,19 @@
+import json
+
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm, PasswordResetForm
 from django.db import models
+from django.http import JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404, redirect
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.views.decorators.http import require_POST
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_POST
 
 from audit_logs.services import create_audit_log
 from users.forms import ProfileUpdateForm, UserCreateForm, UserForm
@@ -27,53 +31,55 @@ def authenticated_home(user):
     return "web_profile"
 
 
+@never_cache
+@require_GET
 def login_view(request):
-    """Authenticate a browser session and honor only safe local redirects."""
+    """Serve the React sign-in shell and its backend configuration."""
 
     if request.user.is_authenticated:
         return redirect(authenticated_home(request.user))
-
-    next_url = request.POST.get("next") or request.GET.get("next", "")
-
-    if request.method == "POST":
-        username = request.POST.get("username", "").strip()
-        password = request.POST.get("password", "")
-
-        user = authenticate(request, username=username, password=password)
-
-        if user is not None:
-            login(request, user)
-            if request.POST.get("remember_me"):
-                request.session.set_expiry(None)
-            else:
-                request.session.set_expiry(0)
-
-            if next_url and url_has_allowed_host_and_scheme(
-                next_url,
-                allowed_hosts={request.get_host()},
-                require_https=request.is_secure(),
-            ):
-                return redirect(next_url)
-            return redirect(authenticated_home(user))
-
-        messages.error(request, "Invalid username or password.")
 
     return render(
         request,
         "users/login.html",
         {
-            "next": next_url,
-            "username": request.POST.get("username", ""),
-            "password_reset_url": reverse("password_reset"),
             "login_data": {
-                "username": request.POST.get("username", ""),
-                "nextUrl": next_url,
+                "nextUrl": request.GET.get("next", ""),
                 "csrfToken": get_token(request),
-                "rememberMe": bool(request.POST.get("remember_me")),
+                "submitUrl": reverse("web_session_login"),
                 "resetUrl": reverse("password_reset"),
+                "registerUrl": reverse("member_registration"),
             },
         },
     )
+
+
+@never_cache
+@require_POST
+def web_session_login(request):
+    """Authenticate React sign-in using Django sessions and CSRF protection."""
+    try:
+        data = json.loads(request.body)
+    except (ValueError, UnicodeError):
+        return JsonResponse({"error": "Invalid sign-in request."}, status=400)
+    if not isinstance(data, dict) or any(
+        not isinstance(data.get(key, ""), str) for key in ("username", "password", "next")
+    ):
+        return JsonResponse({"error": "Invalid sign-in request."}, status=400)
+
+    user = authenticate(
+        request, username=data.get("username", "").strip(), password=data.get("password", ""),
+    )
+    if user is None:
+        return JsonResponse({"error": "Invalid username or password."}, status=401)
+    login(request, user)
+    request.session.set_expiry(None if data.get("remember_me") is True else 0)
+    next_url = data.get("next", "")
+    if not url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure(),
+    ):
+        next_url = reverse(authenticated_home(user))
+    return JsonResponse({"redirect": next_url})
 
 
 @require_POST

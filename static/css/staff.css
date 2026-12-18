@@ -276,3 +276,32 @@
 .contribution-react-panel dd {
     overflow-wrap: anywhere;
 }
+
+.notice-message summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.notice-message p {
+    margin: 8px 0 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+@media print {
+    .reporting-print .table-scroll {
+        overflow: visible;
+    }
+
+    .reporting-print .responsive-table {
+        display: table;
+        min-width: 0;
+    }
+
+    .reporting-print .responsive-table thead { display: table-header-group; }
+    .reporting-print .responsive-table tbody { display: table-row-group; }
+    .reporting-print .responsive-table tfoot { display: table-footer-group; }
+    .reporting-print .responsive-table tr { display: table-row; break-inside: avoid; }
+    .reporting-print .responsive-table td { display: table-cell; }
+    .reporting-print .responsive-table td::before { display: none; }
+}

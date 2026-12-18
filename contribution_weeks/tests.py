@@ -213,11 +213,11 @@ class ContributionWeekDropdownOrderingTests(TestCase):
     def test_weekly_report_dropdown_uses_shared_ordering(self, localdate):
         localdate.return_value = date(2026, 10, 9)
 
-        response = self.client.get(reverse("web_weekly_collection_report"))
+        response = self.client.get(reverse("web-api-v1:report_weekly_collection"))
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
-            list(response.context["weeks"].values_list("id", flat=True)),
+            [row["id"] for row in response.json()["weeks"]],
             [
                 self.active_week.id,
                 self.current_week.id,

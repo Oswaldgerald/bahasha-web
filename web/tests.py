@@ -202,18 +202,17 @@ class CurrentPageHeaderTests(TestCase):
 
     def test_report_pages_use_the_shared_report_interface(self):
         report_pages = [
-            ("web_contribution_summary_report", "Contribution Summary"),
-            ("web_member_statement_report", "Member Statement"),
-            ("web_weekly_collection_report", "Weekly Collection"),
+            ("web_contribution_summary_report", "report_summary"),
+            ("web_member_statement_report", "report_member_statement"),
+            ("web_weekly_collection_report", "report_weekly_collection"),
         ]
 
-        for route_name, heading in report_pages:
+        for route_name, endpoint in report_pages:
             with self.subTest(route_name=route_name):
                 response = self.client.get(reverse(route_name))
                 self.assertEqual(response.status_code, 200)
-                self.assertContains(response, 'class="report-page"')
-                self.assertContains(response, 'class="card report-filter-card"')
-                self.assertContains(response, heading)
+                self.assertContains(response, "frontend/reporting")
+                self.assertContains(response, reverse(f"web-api-v1:{endpoint}"))
 
 
 class ViewModuleOwnershipTests(TestCase):
@@ -380,20 +379,10 @@ class WebAccessControlTests(TestCase):
         session = self.client.session
         session["workspace_church_id"] = inactive_church.pk
         session.save()
-        routes = (
-            "web_notification_create",
-        )
-        for route in routes:
-            with self.subTest(route=route):
-                response = self.client.get(reverse(route))
-                self.assertEqual(response.status_code, 200)
-                field = response.context["form"]["church"]
-                self.assertTrue(field.field.disabled)
-                self.assertEqual(str(field.value()), str(self.church.pk))
         options = self.client.get(reverse("web-api-v1:member_create_options")).json()
         self.assertTrue(options["fields"]["church"]["disabled"])
         self.assertEqual(options["fields"]["church"]["value"], str(self.church.pk))
-        for name in ("configuration_group_form", "configuration_jumuiya_form", "account_create_form"):
+        for name in ("configuration_group_form", "configuration_jumuiya_form", "account_create_form", "notification_editor"):
             field = self.client.get(reverse(f"web-api-v1:{name}")).json()["fields"]["church"]
             self.assertTrue(field["disabled"])
             self.assertEqual(field["value"], str(self.church.pk))
@@ -439,8 +428,8 @@ class WebAccessControlTests(TestCase):
         self.client.force_login(admin)
 
         list_response = self.client.get(reverse("web-api-v1:finance_directory", args=["financial-years"]))
-        report_response = self.client.get(reverse("web_contribution_summary_report"))
+        report_response = self.client.get(reverse("web-api-v1:report_summary"))
 
         self.assertEqual([item["id"] for item in list_response.json()["items"]], [own_year.pk])
-        self.assertQuerySetEqual(report_response.context["financial_years"], [own_year])
+        self.assertEqual([row["id"] for row in report_response.json()["years"]], [own_year.pk])
         self.assertNotContains(list_response, other_church.church_name)

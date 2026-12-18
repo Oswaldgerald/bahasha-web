@@ -546,6 +546,20 @@ class MemberRegistrationTests(TestCase):
         self.assertContains(response, self.church.church_name)
         self.assertContains(response, self.inactive_church.church_name)
 
+    def test_registration_confirmation_mounts_react_only_after_submission(self):
+        complete = reverse("member_registration_complete")
+        self.assertRedirects(self.client.get(complete), self.url)
+        self.assertEqual(self.client.post(self.submit_url, self.payload).status_code, 201)
+        self.assertEqual(self.client.post(complete).status_code, 405)
+        response = self.client.get(complete)
+        self.assertContains(response, 'id="public-auth-root" data-mode="registration"')
+        self.assertContains(response, "frontend/recovery.js")
+        self.assertContains(response, f'data-login="{reverse("login")}"')
+        self.assertNotContains(response, self.payload["username"])
+        self.assertNotContains(response, "public-auth-csrf")
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertRedirects(self.client.get(complete), self.url)
+
     def test_application_ignores_staff_fields_and_requires_approval_to_sign_in(self):
         response = self.client.post(self.submit_url, self.payload | {
             "church": self.inactive_church.pk, "approval_status": "APPROVED",

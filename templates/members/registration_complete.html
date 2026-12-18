@@ -1,9 +1,0 @@
-{% extends "users/auth_base.html" %}
-{% block title %}Registration Received | Bahasha{% endblock %}
-{% block heading %}Registration received{% endblock %}
-{% block subtitle %}<span lang="sw">Ombi lako limepokelewa</span>{% endblock %}
-{% block content %}
-<p>Your registration is pending approval. You can sign in once your church has approved your account.</p>
-<p lang="sw">Utaweza kuingia baada ya kanisa lako kuidhinisha akaunti yako.</p>
-<a href="{% url 'login' %}" class="auth-back-link">Back to sign in <span lang="sw">/ Rudi kuingia</span></a>
-{% endblock %}

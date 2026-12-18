@@ -1,40 +1,32 @@
 from django.contrib.auth.views import PasswordResetConfirmView
 from django.http import JsonResponse
-from django.shortcuts import render
 from django.urls import reverse, reverse_lazy
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from web.form_specs import error_payload
-
-
-def recovery_screen(request, mode, submit_url=""):
-    """Host a public React recovery screen without embedding a reset token."""
-    return render(request, "users/recovery.html", {
-        "mode": mode, "submit_url": submit_url, "login_url": reverse("login"),
-        "request_url": reverse("password_reset"),
-    })
+from users.public_auth import public_auth_screen
 
 
 @never_cache
 @require_GET
 def recovery_request(request):
     """Host the public password-reset request form."""
-    return recovery_screen(request, "request", reverse("web-api-v1:account_recovery_request"))
+    return public_auth_screen(request, "request", reverse("web-api-v1:account_recovery_request"))
 
 
 @never_cache
 @require_GET
 def recovery_sent(request):
     """Show the same confirmation regardless of account existence."""
-    return recovery_screen(request, "sent")
+    return public_auth_screen(request, "sent")
 
 
 @never_cache
 @require_GET
 def recovery_complete(request):
     """Host the React password-reset completion screen."""
-    return recovery_screen(request, "complete")
+    return public_auth_screen(request, "complete")
 
 
 class RecoveryConfirmScreen(PasswordResetConfirmView):
@@ -45,7 +37,7 @@ class RecoveryConfirmScreen(PasswordResetConfirmView):
     def render_to_response(self, context, **response_kwargs):
         """Render only the status and the token-free API URL."""
         submit_url = reverse("web-api-v1:account_recovery_confirm", args=[self.kwargs["uidb64"]])
-        return recovery_screen(self.request, "confirm" if self.validlink else "invalid", submit_url if self.validlink else "")
+        return public_auth_screen(self.request, "confirm" if self.validlink else "invalid", submit_url if self.validlink else "")
 
 
 class RecoveryConfirmSubmission(PasswordResetConfirmView):

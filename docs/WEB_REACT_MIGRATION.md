@@ -7,8 +7,7 @@ same origin. Keep the Flutter bearer-token API at `/api/v1/` unchanged.
 ## Current state and migration order
 
 These are browser workflows, not one migration per template. API paths below
-are relative to `/web-api/v1/`. Phases 1 through 7 are implemented;
-later contracts are proposed.
+are relative to `/web-api/v1/`. All eight UI phases are implemented.
 
 | Phase | Module | Current state | Django API needed |
 | --- | --- | --- | --- |
@@ -19,7 +18,7 @@ later contracts are proposed.
 | 5 | Finance setup | React categories, financial years, contribution weeks, and annual targets | `finance-setup/{kind}/` directories and writes, scoped form options, `finance-setup/weeks/generate/` and week actions. Django calculates pledge totals and balances. |
 | 6 | Contributions and Excel | React contribution tabs, manual entry/edit, upload history, and batch preview | `contributions/` for filtered records and manual entry; scoped form options; `contributions/uploads/` for multipart validation and history; batch detail and POST approval |
 | 7 | Reports, notifications, and audit | React printable contribution summary, member statements, weekly collections, notification list/compose, and read-only audit log | `reports/summary/`, `reports/member-statement/`, `reports/weekly-collection/`, `notifications/`, `notifications/form/`, and `audit/` |
-| 8 | Public auth cleanup | Sign-in, registration, and recovery are React. Registration confirmation still uses Django templates. | Move the registration confirmation UI to React. Integrate the two existing browser endpoints into the versioned contract when their consumers can move together. |
+| 8 | Public auth cleanup | React sign-in, registration, registration confirmation, and password recovery | Django retains the confirmation session guard and password reset token checks. The existing sign-in and registration submission URLs remain compatible. |
 
 Django Admin at `/admin/` is a separate maintenance interface, not part of this
 product UI migration. Leave it available to authorized administrators.
@@ -55,7 +54,7 @@ session and 403 without a staff role. The directory and approvals now share
 this shell; approval/rejection requires CSRF and returns 409 for an application
 that is no longer pending. The staff editor submits multipart data to the
 existing Django forms; photos remain private and CSV imports are atomic.
-Public registration is already React and its confirmation remains in phase 8.
+Public registration and its pending-approval confirmation are React.
 Church configuration now shares the React shell and retains the server-side
 workspace inheritance rules. Accounts use existing Django forms and targeted
 staff reset emails. Public recovery retains Django's session-bound reset
@@ -64,4 +63,4 @@ pagination and computes annual pledges from each financial year's Sundays.
 The contribution workspace separates workbook validation from approval and
 keeps posted online payments out of the web editor. Reports print the selected
 scoped data. Notification publishing preserves the mobile inbox audience and
-records the audit event transactionally. Next: public auth cleanup.
+records the audit event transactionally.

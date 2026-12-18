@@ -14,6 +14,7 @@ from audit_logs.services import create_audit_log
 from churches.models import ChurchGroup
 from jumuiya.models import Jumuiya
 from users.profile_pictures import profile_picture_response
+from users.public_auth import public_auth_screen
 from members.access import (
     manageable_member_for_user,
     member_queryset_for_user,
@@ -83,11 +84,13 @@ def member_registration_create(request):
     return JsonResponse({"errors": form.errors.get_json_data()}, status=422)
 
 
+@never_cache
+@require_GET
 def member_registration_complete(request):
     """Show the confirmation only after a successful submission."""
     if not request.session.pop("member_registration_submitted", False):
         return redirect("member_registration")
-    return render(request, "members/registration_complete.html")
+    return public_auth_screen(request, "registration")
 
 
 @never_cache

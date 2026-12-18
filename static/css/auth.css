@@ -124,8 +124,27 @@
 .recovery-links {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 8px 16px;
     margin-top: 18px;
+}
+
+.public-auth-card h1,
+.public-auth-card .auth-eyebrow {
+    letter-spacing: 0;
+}
+
+.public-auth-message {
+    margin-bottom: 18px;
+}
+
+.public-auth-message p {
+    margin: 0 0 8px;
+}
+
+.public-auth-message p[lang="sw"] {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
 }
 
 .auth-field label {

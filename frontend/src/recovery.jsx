@@ -1,22 +1,50 @@
 import React, {useState} from "react";
 import {createRoot} from "react-dom/client";
-import {Church, KeyRound, Mail} from "lucide-react";
-import {csrfToken} from "./staff/memberTransfer";
+import {ArrowLeft, BadgeCheck, Church, CircleAlert, Eye, EyeOff, KeyRound, Mail} from "lucide-react";
 
-const root = document.getElementById("recovery-root");
-const {mode, submit, login, request} = root.dataset;
+const root = document.getElementById("public-auth-root");
+const {submit, login, request} = root.dataset;
 const states = {
-    request: ["Forgot Password?", "Weka barua pepe ya akaunti yako."],
-    sent: ["Check your email", "If an eligible account matches, you’ll receive a password reset link."],
-    confirm: ["Choose a new password", "Weka nenosiri jipya."],
-    complete: ["Password reset complete", "You can now sign in with your new password."],
-    invalid: ["Reset link expired or invalid", "Request a fresh link to reset your password."],
+    registration: ["Registration received", "Ombi lako limepokelewa",
+        "Your registration is pending approval. You can sign in once your church approves your account.",
+        "Utaweza kuingia baada ya kanisa lako kuidhinisha akaunti yako.", BadgeCheck],
+    request: ["Forgot Password?", "Umesahau nenosiri?", "Enter the email address on your account.", "", Church],
+    sent: ["Check your email", "Angalia barua pepe yako",
+        "If an eligible account matches, you’ll receive a password reset link.",
+        "Ikiwa barua pepe inalingana na akaunti inayostahili, utapokea kiungo cha kuweka upya nenosiri.", Mail],
+    confirm: ["Choose a new password", "Weka nenosiri jipya", "", "", KeyRound],
+    complete: ["Password reset complete", "Nenosiri limebadilishwa",
+        "You can now sign in with your new password.", "Sasa unaweza kuingia kwa kutumia nenosiri jipya.", BadgeCheck],
+    invalid: ["Reset link expired or invalid", "Kiungo hakitumiki tena",
+        "Request a new link to reset your password.", "Omba kiungo kipya cha kuweka upya nenosiri.", CircleAlert],
 };
 
-function Recovery() {
+function RecoveryField({name, label, type, errors}) {
+    const [visible, setVisible] = useState(false);
+    const Icon = type === "email" ? Mail : KeyRound;
+    return <div className="auth-field">
+        <label htmlFor={name}>{label}</label>
+        <div className="auth-input-wrap"><Icon aria-hidden="true" />
+            <input required id={name} name={name} type={visible ? "text" : type}
+                autoComplete={type === "email" ? "email" : "new-password"}
+                maxLength={type === "email" ? 254 : undefined}
+                aria-invalid={Boolean(errors)} aria-describedby={errors ? name + "-error" : undefined} />
+            {type === "password" && <button type="button" className="password-toggle"
+                aria-label={`${visible ? "Hide" : "Show"} ${label.toLowerCase()}`}
+                onClick={() => setVisible(!visible)}>
+                {visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+            </button>}
+        </div>
+        {errors && <p className="auth-alert auth-alert-error" id={name + "-error"} role="alert">{errors.join(" ")}</p>}
+    </div>;
+}
+
+function PublicAuth() {
+    const [mode, setMode] = useState(root.dataset.mode);
     const [busy, setBusy] = useState(false);
     const [errors, setErrors] = useState({});
-    const [title, subtitle] = states[mode];
+    const [title, subtitle, message, messageSw, Icon] = states[mode];
+    const hasForm = mode === "request" || mode === "confirm";
     const fields = mode === "request" ? [["email", "Email address", "email"]]
         : [["new_password1", "New password", "password"], ["new_password2", "Confirm new password", "password"]];
     async function save(event) {
@@ -25,34 +53,30 @@ function Recovery() {
         setBusy(true);
         setErrors({});
         const values = new FormData(event.currentTarget);
-        const headers = {"X-CSRFToken": csrfToken()};
+        const headers = {"X-CSRFToken": document.querySelector("#public-auth-csrf input").value};
         if (mode === "request") headers["Content-Type"] = "application/json";
         try {
             const response = await fetch(submit, {method: "POST", headers,
                 body: mode === "request" ? JSON.stringify(Object.fromEntries(values)) : values});
             const data = await response.json().catch(() => ({}));
-            if (response.ok) window.location.assign(data.redirect);
+            if (response.ok && data.redirect) window.location.assign(data.redirect);
+            else if (mode === "confirm" && response.status === 409) setMode("invalid");
             else setErrors(data.errors ?? {__all__: [data.detail ?? "The request could not be completed. Try again."]});
         } catch {
             setErrors({__all__: ["Could not reach Bahasha. Try again."]});
         } finally {setBusy(false);}
     }
     return <main className="auth-shell">
-        <section className="login-card" aria-labelledby="recovery-title">
+        <section className="login-card public-auth-card" aria-labelledby="public-auth-title">
             <header className="auth-header">
-                <div className="login-mark"><Church aria-hidden="true" /></div>
-                <div><p className="auth-eyebrow">Bahasha</p><h1 id="recovery-title">{title}</h1>
-                    <p className="auth-subtitle" lang={["request", "confirm"].includes(mode) ? "sw" : undefined}>{subtitle}</p></div>
+                <div className="login-mark"><Icon aria-hidden="true" /></div>
+                <div><p className="auth-eyebrow">Bahasha</p><h1 id="public-auth-title">{title}</h1>
+                    <p className="auth-subtitle" lang="sw">{subtitle}</p></div>
             </header>
-            {submit && <form className="auth-form" onSubmit={save}>
+            {message && <div className="public-auth-message"><p>{message}</p>{messageSw && <p lang="sw">{messageSw}</p>}</div>}
+            {hasForm && <form className="auth-form" onSubmit={save}>
                 {!!errors.__all__?.length && <p className="auth-alert auth-alert-error" role="alert">{errors.__all__.join(" ")}</p>}
-                {fields.map(([name, label, type]) => <div className="auth-field" key={name}>
-                    <label htmlFor={name}>{label}</label>
-                    <div className="auth-input-wrap"><input required id={name} name={name} type={type}
-                        autoComplete={type === "email" ? "email" : "new-password"}
-                        aria-invalid={Boolean(errors[name])} aria-describedby={errors[name] ? name + "-error" : undefined} /></div>
-                    {errors[name] && <p className="auth-alert auth-alert-error" id={name + "-error"} role="alert">{errors[name].join(" ")}</p>}
-                </div>)}
+                {fields.map(([name, label, type]) => <RecoveryField key={name} name={name} label={label} type={type} errors={errors[name]} />)}
                 <button className="btn-primary" disabled={busy} type="submit">
                     {mode === "request" ? <Mail aria-hidden="true" /> : <KeyRound aria-hidden="true" />}
                     {busy ? "Submitting…" : mode === "request" ? "Send reset link" : "Set password"}
@@ -60,10 +84,12 @@ function Recovery() {
             </form>}
             <div className="recovery-links">
                 {["sent", "invalid"].includes(mode) && <a href={request}>Request another link</a>}
-                <a href={login}>Back to sign in</a>
+                <a className={hasForm || ["sent", "invalid"].includes(mode) ? "auth-back-link" : "btn-primary"} href={login}>
+                    <ArrowLeft aria-hidden="true" /> Back to sign in <small lang="sw">Rudi kuingia</small>
+                </a>
             </div>
         </section>
     </main>;
 }
 
-createRoot(root).render(<Recovery />);
+createRoot(root).render(<PublicAuth />);

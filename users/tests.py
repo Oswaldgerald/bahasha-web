@@ -181,6 +181,18 @@ class SessionAuthenticationTests(TestCase):
         self.assertContains(response, 'id="react-login"')
         self.assertNotContains(response, "<form")
 
+    def test_public_recovery_status_pages_mount_react_without_a_submit_route(self):
+        for route, mode, args in (
+            ("password_reset_done", "sent", []),
+            ("password_reset_complete", "complete", []),
+            ("password_reset_confirm", "invalid", ["invalid", "invalid-token"]),
+        ):
+            with self.subTest(mode=mode):
+                response = self.client.get(reverse(route, args=args))
+                self.assertContains(response, f'data-mode="{mode}" data-submit=""')
+                self.assertNotContains(response, "invalid-token")
+                self.assertIn("no-store", response["Cache-Control"])
+
     def test_logout_requires_post(self):
         self.client.force_login(self.user)
 

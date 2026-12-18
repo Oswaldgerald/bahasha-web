@@ -1,101 +1,19 @@
-{% extends "users/auth_base.html" %}
 {% load static %}
-{% block title %}Member Registration | Bahasha{% endblock %}
-{% block heading %}Member Registration{% endblock %}
-{% block subtitle %}<span lang="sw">Usajili wa msharika</span>{% endblock %}
-{% block page_modifier %} auth-registration-page{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'vendor/choices/choices.min.css' %}">{% endblock %}
-{% block extra_js %}
-<script src="{% static 'vendor/choices/choices.min.js' %}" defer></script>
-<script src="{% static 'js/forms.js' %}" defer></script>
-<script src="{% static 'frontend/registration.js' %}" defer></script>
-{% endblock %}
-
-{% block content %}
-    {% if form.has_active_church %}
-    <form method="post" enctype="multipart/form-data" class="auth-form" data-registration data-login-url="{% url 'login' %}">
-        {% csrf_token %}
-        {{ form.non_field_errors }}
-        <div data-registration-progress></div>
-        <fieldset class="auth-registration-section" data-registration-step>
-        <legend class="auth-registration-title">Personal details <span lang="sw">Taarifa binafsi</span></legend>
-        <div class="auth-registration-grid">
-            {% include "members/_registration_field.html" with field=form.full_name label="Full Name" label_sw="Jina kamili" %}
-            {% include "members/_registration_field.html" with field=form.date_of_birth label="Date of Birth" label_sw="Tarehe ya kuzaliwa" %}
-            {% include "members/_registration_field.html" with field=form.birthplace label="Place of Birth" label_sw="Mahali ulipozaliwa" %}
-            {% include "members/_registration_field.html" with field=form.gender label="Gender" label_sw="Jinsia" %}
-            {% include "members/_registration_field.html" with field=form.marital_status label="Marital Status" label_sw="Hali ya ndoa" %}
-        </div>
-        {% include "members/_registration_field.html" with field=form.profile_picture label="Member Photo" label_sw="Picha ya msharika" help_text="JPEG, PNG, or WebP (up to 5 MB)." %}
-        </fieldset>
-
-        <fieldset class="auth-registration-section" data-registration-step>
-        <legend class="auth-registration-title">Church information <span lang="sw">Taarifa za kanisa</span></legend>
-        {% if not form.church.field.disabled %}
-            {% include "members/_registration_field.html" with field=form.church label="Church" label_sw="Kanisa" %}
-        {% endif %}
-        <div class="auth-registration-grid">
-            {% include "members/_registration_field.html" with field=form.is_baptized label="Baptized" label_sw="Ubatizo" %}
-            {% include "members/_registration_field.html" with field=form.baptism_date label="Baptism Date" label_sw="Tarehe ya ubatizo" show_when_yes="is_baptized" %}
-            {% include "members/_registration_field.html" with field=form.is_confirmed label="Confirmed" label_sw="Kipaimara" %}
-            {% include "members/_registration_field.html" with field=form.confirmation_date label="Confirmation Date" label_sw="Tarehe ya kipaimara" show_when_yes="is_confirmed" %}
-        </div>
-        {% include "members/_registration_field.html" with field=form.volunteer_interest label="Interested in Volunteering?" label_sw="Ungependa kujitolea kanisani?" %}
-        <label class="auth-checkbox auth-registration-checkbox" for="{{ form.participates_online_only.id_for_label }}">
-            {{ form.participates_online_only }}
-            <span>Participates online only <small lang="sw">Anashiriki mtandaoni tu</small></span>
-        </label>
-        {{ form.participates_online_only.errors }}
-        </fieldset>
-
-        <fieldset class="auth-registration-section" data-registration-step data-optional-step>
-        <legend class="auth-registration-title">Education details <span lang="sw">Taarifa za elimu na kazi</span></legend>
-        <div class="auth-registration-grid">
-            {% include "members/_registration_field.html" with field=form.education label="Education" label_sw="Elimu" %}
-            {% include "members/_registration_field.html" with field=form.occupation label="Occupation" label_sw="Kazi au shughuli" %}
-            {% include "members/_registration_field.html" with field=form.workplace label="Workplace" label_sw="Mahali pa kazi" %}
-            {% include "members/_registration_field.html" with field=form.professional_skills label="Skills or Profession" label_sw="Ujuzi au fani" %}
-        </div>
-        </fieldset>
-
-        <fieldset class="auth-registration-section" data-registration-step>
-        <legend class="auth-registration-title">Residence <span lang="sw">Makazi na mawasiliano</span></legend>
-        <div class="auth-registration-grid">
-            {% include "members/_registration_field.html" with field=form.phone_country_code label="Country Code" label_sw="Msimbo wa nchi" %}
-            {% include "members/_registration_field.html" with field=form.phone_number label="Phone Number" label_sw="Namba ya simu" %}
-        </div>
-        {% include "members/_registration_field.html" with field=form.email label="Email" label_sw="Barua pepe" %}
-        <div class="auth-registration-grid">
-            {% include "members/_registration_field.html" with field=form.residence_area label="Area" label_sw="Eneo" %}
-            {% include "members/_registration_field.html" with field=form.residence_neighborhood label="Neighborhood" label_sw="Mtaa" %}
-        </div>
-        {% include "members/_registration_field.html" with field=form.residence_directions label="Directions" label_sw="Maelekezo ya kufika" %}
-        <details class="auth-registration-address"{% if form.residence_street.value or form.residence_house_number.value or form.residence_street.errors or form.residence_house_number.errors %} open{% endif %}>
-            <summary><strong>Street and house number</strong> <span lang="sw">Barabara na namba ya nyumba</span></summary>
-            <div class="auth-registration-grid">
-                {% include "members/_registration_field.html" with field=form.residence_street label="Street" label_sw="Barabara" %}
-                {% include "members/_registration_field.html" with field=form.residence_house_number label="House Number" label_sw="Namba ya nyumba" %}
-            </div>
-        </details>
-        </fieldset>
-
-        <fieldset class="auth-registration-section" data-registration-step>
-        <legend class="auth-registration-title">Login details <span lang="sw">Taarifa za kuingia</span></legend>
-        {% include "members/_registration_field.html" with field=form.username label="Username" label_sw="Jina la mtumiaji" %}
-        <div class="auth-registration-grid">
-            {% include "members/_registration_field.html" with field=form.password label="Password" label_sw="Nenosiri" password=True %}
-            {% include "members/_registration_field.html" with field=form.password_confirmation label="Confirm Password" label_sw="Thibitisha nenosiri" password=True %}
-        </div>
-        </fieldset>
-        <p class="auth-help auth-registration-note" data-registration-note><i data-lucide="shield-check" aria-hidden="true"></i><span><strong>Church approval required</strong><span>You can sign in once your church approves your application.</span><small lang="sw">Utaweza kuingia baada ya kanisa lako kuidhinisha ombi lako.</small></span></p>
-        <div data-registration-controls></div>
-        <div class="auth-registration-actions" data-registration-fallback>
-            <a class="btn-secondary" href="{% url 'login' %}" data-registration-exit><span>Back to sign in <small lang="sw">Rudi kuingia</small></span></a>
-            <button type="submit" class="btn-primary" data-registration-submit><i data-lucide="user-plus" aria-hidden="true"></i><span>Submit registration <small lang="sw">Tuma ombi</small></span></button>
-        </div>
-    </form>
-    {% else %}
-    <p>Registration is unavailable. Contact your church office.</p>
-    <p class="auth-register-link"><a class="auth-back-link" href="{% url 'login' %}">Back to sign in <span lang="sw">/ Rudi kuingia</span></a></p>
-    {% endif %}
-{% endblock %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Member Registration | Bahasha</title>
+    <link rel="stylesheet" href="{% static 'css/base.css' %}">
+    <link rel="stylesheet" href="{% static 'vendor/choices/choices.min.css' %}">
+    <link rel="stylesheet" href="{% static 'css/auth.css' %}">
+    <script src="{% static 'vendor/choices/choices.min.js' %}" defer></script>
+    <script src="{% static 'frontend/registration.js' %}" defer></script>
+</head>
+<body class="auth-page auth-registration-page">
+    {{ registration_data|json_script:"registration-data" }}
+    <div id="react-registration"></div>
+    <noscript>Enable JavaScript to register with Bahasha.</noscript>
+</body>
+</html>

@@ -10,6 +10,7 @@ urlpatterns = [
     path("login/", views.login_view, name="login"),
     path("web-api/session/login/", views.web_session_login, name="web_session_login"),
     path("register/", member_views.member_registration, name="member_registration"),
+    path("web-api/members/register/", member_views.member_registration_create, name="web_member_registration_create"),
     path("register/complete/", member_views.member_registration_complete, name="member_registration_complete"),
     path("logout/", views.logout_view, name="logout"),
     path(

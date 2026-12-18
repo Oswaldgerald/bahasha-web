@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from PIL import Image
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -407,6 +407,7 @@ class MemberRegistrationTests(TestCase):
             church_code="INACTIVE-REG", church_name="Inactive Registration Church", is_active=False,
         )
         self.url = reverse("member_registration")
+        self.submit_url = reverse("web_member_registration_create")
         self.password = "Example-Registration-2026!"
         self.payload = {
             "username": "new-msharika", "full_name": "New Member",
@@ -419,29 +420,24 @@ class MemberRegistrationTests(TestCase):
         login = self.client.get(reverse("login"))
         self.assertEqual(login.context["login_data"]["registerUrl"], self.url)
         response = self.client.get(self.url)
-        self.assertContains(response, "Usajili wa msharika")
         self.assertContains(response, "frontend/registration.js")
-        self.assertContains(response, "data-registration-fallback")
-        self.assertTrue(response.context["form"].fields["church"].disabled)
-        self.assertEqual(response.context["form"]["church"].value(), self.church.pk)
+        self.assertContains(response, 'id="react-registration"')
+        self.assertNotContains(response, "<form")
+        self.assertNotIn("church", response.context["registration_data"]["fields"])
         self.assertNotContains(response, self.inactive_church.church_name)
         self.assertNotContains(response, 'name="church"')
         self.assertNotContains(response, self.church.church_name)
-        html = response.content.decode()
-        headings = ("Personal details", "Church information", "Education details", "Residence", "Login details")
-        positions = [html.index(f'class="auth-registration-title">{heading} <') for heading in headings]
-        self.assertEqual(positions, sorted(positions))
 
     def test_registration_shows_church_choice_for_multiple_active_churches(self):
         self.inactive_church.is_active = True
         self.inactive_church.save(update_fields=["is_active"])
         response = self.client.get(self.url)
-        self.assertContains(response, 'name="church"')
+        self.assertIn("church", response.context["registration_data"]["choices"])
         self.assertContains(response, self.church.church_name)
         self.assertContains(response, self.inactive_church.church_name)
 
     def test_application_ignores_staff_fields_and_requires_approval_to_sign_in(self):
-        response = self.client.post(self.url, self.payload | {
+        response = self.client.post(self.submit_url, self.payload | {
             "church": self.inactive_church.pk, "approval_status": "APPROVED",
             "role": "ADMIN", "bahasha_number": "CLAIMED", "is_active": "on",
             "gender": "FEMALE", "marital_status": "MARRIED", "date_of_birth": "1995-04-03",
@@ -452,7 +448,8 @@ class MemberRegistrationTests(TestCase):
             "residence_neighborhood": "Mbuyuni", "residence_street": "Example Road",
             "residence_house_number": "14A", "residence_directions": "Near the school",
         })
-        self.assertRedirects(response, reverse("member_registration_complete"))
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["redirect"], reverse("member_registration_complete"))
         member = Member.objects.get(user__username=self.payload["username"])
         self.assertEqual(member.church, self.church)
         self.assertEqual(member.user.role, "MEMBER")
@@ -498,17 +495,18 @@ class MemberRegistrationTests(TestCase):
         self.assertTrue(self.client.login(username=member.user.username, password=self.password))
 
     def test_registration_validates_church_dates_and_accepts_optional_photo(self):
-        response = self.client.post(self.url, self.payload | {
+        response = self.client.post(self.submit_url, self.payload | {
             "is_confirmed": "false", "confirmation_date": "2020-01-01",
         })
-        self.assertContains(response, "Remove this date or change the answer to Yes.")
+        self.assertContains(response, "Remove this date or change the answer to Yes.", status_code=422)
         self.assertFalse(Member.objects.exists())
         image = BytesIO()
         Image.new("RGB", (32, 32)).save(image, format="PNG")
-        response = self.client.post(self.url, self.payload | {
+        response = self.client.post(self.submit_url, self.payload | {
             "profile_picture": SimpleUploadedFile("portrait.png", image.getvalue(), "image/png"),
         })
-        self.assertRedirects(response, reverse("member_registration_complete"))
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["redirect"], reverse("member_registration_complete"))
         member = Member.objects.get()
         self.assertTrue(member.user.profile_picture.name.endswith(".png"))
         with self.settings(DEBUG=True):
@@ -519,18 +517,25 @@ class MemberRegistrationTests(TestCase):
         )
 
     def test_registration_rejects_future_birth_date(self):
-        response = self.client.post(self.url, self.payload | {"date_of_birth": "2999-01-01"})
-        self.assertContains(response, "Date of birth cannot be in the future")
+        response = self.client.post(self.submit_url, self.payload | {"date_of_birth": "2999-01-01"})
+        self.assertContains(response, "Date of birth cannot be in the future", status_code=422)
         self.assertFalse(Member.objects.exists())
 
     def test_registration_validates_password_and_requires_an_active_church(self):
-        response = self.client.post(self.url, self.payload | {"password_confirmation": "different"})
-        self.assertContains(response, "Passwords do not match")
+        response = self.client.post(self.submit_url, self.payload | {"password_confirmation": "different"})
+        self.assertContains(response, "Passwords do not match", status_code=422)
         self.assertFalse(Member.objects.exists())
         self.church.is_active = False
         self.church.save()
-        self.assertContains(self.client.post(self.url, self.payload), "Registration is unavailable")
+        self.assertContains(self.client.post(self.submit_url, self.payload), "Registration is unavailable", status_code=409)
         self.assertFalse(Member.objects.exists())
+
+    def test_registration_endpoint_requires_csrf(self):
+        client = Client(enforce_csrf_checks=True)
+        config = client.get(self.url).context["registration_data"]
+        self.assertEqual(client.post(self.submit_url, self.payload).status_code, 403)
+        response = client.post(self.submit_url, self.payload, HTTP_X_CSRFTOKEN=config["csrfToken"])
+        self.assertEqual(response.status_code, 201)
 
 
 class MemberCsvTests(TestCase):

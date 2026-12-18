@@ -4,10 +4,13 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, models, transaction
 from django.http import HttpResponse, JsonResponse
+from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404
 from django.shortcuts import redirect
 from django.shortcuts import render
-from django.views.decorators.http import require_POST
+from django.urls import reverse
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_POST
 
 from annual_targets.models import MemberAnnualTarget
 from audit_logs.services import create_audit_log
@@ -39,12 +42,45 @@ from web.access import (
 MEMBER_CSV_ROLES = {"ADMIN", "MAIN_PASTOR"}
 
 
+@never_cache
+@require_GET
 def member_registration(request):
-    """Accept an unauthenticated application for staff review."""
+    """Serve the React registration shell with current public form choices."""
     if request.user.is_authenticated:
         return redirect("web_profile")
-    form = MemberRegistrationForm(request.POST, request.FILES) if request.method == "POST" else MemberRegistrationForm()
-    if request.method == "POST" and form.is_valid():
+    form = MemberRegistrationForm()
+    choices = {}
+    for name, field in form.fields.items():
+        if hasattr(field.widget, "choices") and not field.disabled:
+            choices[name] = [[str(value), str(label)] for value, label in field.widget.choices]
+    return render(request, "members/register.html", {"registration_data": {
+        "available": form.has_active_church,
+        "fields": {
+            name: {
+                "required": field.required,
+                "maxLength": getattr(field, "max_length", None),
+                "searchHint": field.widget.attrs.get("data-search-placeholder"),
+            }
+            for name, field in form.fields.items() if not field.disabled
+        },
+        "choices": choices,
+        "countryCode": str(form["phone_country_code"].value() or ""),
+        "csrfToken": get_token(request),
+        "submitUrl": reverse("web_member_registration_create"),
+        "loginUrl": reverse("login"),
+    }})
+
+
+@never_cache
+@require_POST
+def member_registration_create(request):
+    """Validate a public multipart submission and create a pending member."""
+    if request.user.is_authenticated:
+        return JsonResponse({"error": "You are already signed in."}, status=403)
+    form = MemberRegistrationForm(request.POST, request.FILES)
+    if not form.has_active_church:
+        return JsonResponse({"error": "Registration is unavailable. Contact your church office."}, status=409)
+    if form.is_valid():
         try:
             with transaction.atomic():
                 member = form.save()
@@ -57,8 +93,8 @@ def member_registration(request):
             form.add_error(None, "Registration could not be saved. Contact your church office if you already have an account.")
         else:
             request.session["member_registration_submitted"] = True
-            return redirect("member_registration_complete")
-    return render(request, "members/register.html", {"form": form})
+            return JsonResponse({"redirect": reverse("member_registration_complete")}, status=201)
+    return JsonResponse({"errors": form.errors.get_json_data()}, status=422)
 
 
 def member_registration_complete(request):

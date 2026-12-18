@@ -15,8 +15,39 @@
     padding: clamp(24px, 6vw, 96px);
 }
 
-#react-login {
+#react-login,
+#react-registration {
     display: contents;
+}
+
+.react-registration-form {
+    margin-top: 24px;
+}
+
+.react-registration-form [hidden] {
+    display: none;
+}
+
+.registration-wide {
+    grid-column: 1 / -1;
+}
+
+.registration-password-toggle {
+    background: var(--color-surface-muted);
+    border: 0;
+    border-radius: 6px;
+    color: var(--color-brand-strong);
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+    inset-inline-end: 6px;
+    min-height: 36px;
+    padding-inline: 7px;
+    position: absolute;
+}
+
+.auth-registration-input:has(.registration-password-toggle) input {
+    padding-inline-end: 56px;
 }
 
 .auth-shell {

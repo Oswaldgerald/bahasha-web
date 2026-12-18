@@ -141,9 +141,9 @@ When dependencies change, rebuild the image with `make up` or `make dev`.
 The React migration starts with public authentication. `frontend/src/login.jsx`
 owns the sign-in screen and submits JSON to Django at `/web-api/session/login/`.
 Django serves the asset shell and keeps session authentication and CSRF checks.
-`frontend/src/registration.jsx` owns registration step navigation and conditional
-fields. Django still renders the registration inputs, validates both forms,
-handles sessions, and enforces member approval. Staff pages still use Django
+`frontend/src/registration.jsx` renders the public registration form and submits
+multipart data to `/web-api/members/register/`. Django supplies the field choices,
+validates both forms, handles sessions, and enforces member approval. Staff pages still use Django
 templates and will migrate separately from the Flutter API.
 Docker builds the bundle automatically, including for `make test` and `make up`.
 After editing React source, rebuild the Compose web image with `make dev` or

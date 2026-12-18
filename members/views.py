@@ -14,6 +14,7 @@ from audit_logs.services import create_audit_log
 from churches.models import ChurchGroup
 from jumuiya.models import Jumuiya
 from users.profile_pictures import profile_picture_response
+from users.rate_limits import throttle_response
 from users.public_auth import public_auth_screen
 from members.access import (
     manageable_member_for_user,
@@ -64,6 +65,8 @@ def member_registration_create(request):
     """Validate a public multipart submission and create a pending member."""
     if request.user.is_authenticated:
         return JsonResponse({"error": "You are already signed in."}, status=403)
+    if limited := throttle_response(request, "registration"):
+        return limited
     form = MemberRegistrationForm(request.POST, request.FILES)
     if not form.has_active_church:
         return JsonResponse({"error": "Registration is unavailable. Contact your church office."}, status=409)

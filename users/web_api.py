@@ -16,6 +16,7 @@ from users.account_services import TargetedPasswordResetForm, deliver_password_r
 from users.account_setup import can_set_up_account, send_account_setup
 from users.forms import ProfileUpdateForm, UserCreateForm, UserForm
 from users.models import User
+from users.rate_limits import throttle_response
 from users.recovery import RecoveryConfirmSubmission, SetupConfirmSubmission
 from web.access import CHURCH_ADMIN_ROLES
 from web.form_specs import FieldSpec, error_payload, form_spec
@@ -303,10 +304,13 @@ def perform_account_action(request, account, action):
     return f"{name} {'activated' if account.is_active else 'deactivated'}."
 
 
-@router.post("/users/{int:pk}/action/", response={200: ActionResult, 503: Error, **WRITE_ERRORS})
+@router.post("/users/{int:pk}/action/", response={200: ActionResult, 429: Error, 503: Error, **WRITE_ERRORS})
 def account_action(request, pk: int, payload: AccountAction):
     """Apply the requested action only to a visible account."""
-    return {"message": perform_account_action(request, managed_account(request.user, pk), payload.action)}
+    account = managed_account(request.user, pk)
+    if payload.action in {"reset", "setup"} and (limited := throttle_response(request, "staff_mail", str(account.pk))):
+        return limited
+    return {"message": perform_account_action(request, account, payload.action)}
 
 
 @router.get("/profile/", response={200: Profile, 401: Error})
@@ -352,10 +356,12 @@ def account_password_change(request, payload: PasswordInput):
     return {"redirect": reverse("web_profile")}
 
 
-@router.post("/recovery/", auth=None, response={200: Saved, 422: Errors})
+@router.post("/recovery/", auth=None, response={200: Saved, 422: Errors, 429: Error, 503: Error})
 @csrf_protect
 def account_recovery_request(request, payload: RecoveryRequest):
     """Request a reset email without disclosing account existence."""
+    if limited := throttle_response(request, "recovery", payload.email):
+        return limited
     form = PasswordResetForm(payload.model_dump())
     if not form.is_valid():
         return 422, error_payload(form)
@@ -369,16 +375,20 @@ RESET_BODY = {"requestBody": {"required": True, "content": {"multipart/form-data
 }}}}}
 
 
-@router.post("/recovery/{uidb64}/confirm/", auth=None, response={200: Saved, 409: Error, 422: Errors}, openapi_extra=RESET_BODY)
+@router.post("/recovery/{uidb64}/confirm/", auth=None, response={200: Saved, 409: Error, 422: Errors, 429: Error, 503: Error}, openapi_extra=RESET_BODY)
 @csrf_protect
 def account_recovery_confirm(request, uidb64: str):
     """Complete a reset only after the email link was opened in this session."""
+    if limited := throttle_response(request, "recovery_confirm"):
+        return limited
     return RecoveryConfirmSubmission.as_view()(request, uidb64=uidb64, token=RecoveryConfirmSubmission.reset_url_token)
 
 
-@router.post("/setup/{uidb64}/confirm/", auth=None, response={200: Saved, 409: Error, 422: Errors}, openapi_extra=RESET_BODY)
+@router.post("/setup/{uidb64}/confirm/", auth=None, response={200: Saved, 409: Error, 422: Errors, 429: Error, 503: Error}, openapi_extra=RESET_BODY)
 @csrf_protect
 @transaction.atomic
 def account_setup_submit(request, uidb64: str):
     """Set a first password only from an eligible browser-bound invitation."""
+    if limited := throttle_response(request, "setup_confirm"):
+        return limited
     return SetupConfirmSubmission.as_view()(request, uidb64=uidb64, token=SetupConfirmSubmission.reset_url_token)

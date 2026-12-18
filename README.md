@@ -219,6 +219,9 @@ For local HTTP development, keep secure cookies, HTTPS redirects, and HSTS disab
 
 ## Production Image
 
+Use the [public launch checklist](docs/PUBLIC_LAUNCH.md) for the strict Compose
+profile, HTTPS proxy, rate limits, SMTP, and backup/restore verification.
+
 Log in to Docker Hub:
 
 ```sh

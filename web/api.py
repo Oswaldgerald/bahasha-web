@@ -2,6 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from django.urls import reverse
+from django.conf import settings
 from ninja import NinjaAPI, Schema
 from ninja.errors import HttpError
 from ninja.security import django_auth
@@ -128,6 +129,8 @@ web_api = NinjaAPI(
     version="1.0",
     urls_namespace="web-api-v1",
     auth=django_auth,
+    docs_url="/docs" if settings.DEBUG else None,
+    openapi_url="/openapi.json" if settings.DEBUG else None,
 )
 web_api.add_router("/members", members_router)
 web_api.add_router("/configuration", configuration_router)

@@ -167,13 +167,30 @@ USE_I18N = True
 
 USE_TZ = True
 
-SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_PROXY_SSL_HEADER = (
+    ("HTTP_X_FORWARDED_PROTO", "https") if env_bool("DJANGO_TRUST_HTTPS_PROXY") else None
+)
+SECURE_REDIRECT_EXEMPT = [r"^health/$"]
 SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", default=False)
 SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "0"))
 SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool("SECURE_HSTS_INCLUDE_SUBDOMAINS", default=False)
 SECURE_HSTS_PRELOAD = env_bool("SECURE_HSTS_PRELOAD", default=False)
 SESSION_COOKIE_SECURE = env_bool("SESSION_COOKIE_SECURE", default=False)
 CSRF_COOKIE_SECURE = env_bool("CSRF_COOKIE_SECURE", default=False)
+
+AUTH_THROTTLE_ENABLED = env_bool("BAHASHA_AUTH_THROTTLE", default=True)
+AUTH_TRUSTED_PROXY_NETWORKS = env_list("BAHASHA_AUTH_TRUSTED_PROXY_NETWORKS")
+AUTH_REDIS_URL = os.getenv("BAHASHA_AUTH_REDIS_URL", "")
+AUTH_THROTTLE_SHARED = bool(AUTH_REDIS_URL)
+CACHES = {
+    "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
+    "auth_limits": (
+        {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": AUTH_REDIS_URL,
+         "OPTIONS": {"socket_connect_timeout": 2, "socket_timeout": 2}}
+        if AUTH_THROTTLE_SHARED else
+        {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "bahasha-auth-limits"}
+    ),
+}
 
 # Email is printed to the application logs by default for local development.
 # Production deployments should configure SMTP through the documented variables.
@@ -183,6 +200,7 @@ EMAIL_BACKEND = os.getenv(
 )
 EMAIL_HOST = os.getenv("EMAIL_HOST", "localhost")
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "10"))
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", default=True)

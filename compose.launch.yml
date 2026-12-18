@@ -1,0 +1,29 @@
+services:
+  web:
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings_launch
+      BAHASHA_AUTH_REDIS_URL: redis://redis:6379/0
+    ports: !override
+      - "127.0.0.1:${WEB_PORT:-8000}:8000"
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - default
+      - auth_cache
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    networks:
+      - auth_cache
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+networks:
+  auth_cache:
+    internal: true

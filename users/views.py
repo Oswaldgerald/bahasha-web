@@ -14,6 +14,7 @@ from ninja.errors import HttpError
 
 from users.account_services import user_queryset_for_user
 from users.profile_pictures import profile_picture_response
+from users.rate_limits import throttle_response
 from users.web_api import perform_account_action
 from web.access import STAFF_DASHBOARD_ROLES, church_admin_required
 
@@ -62,6 +63,8 @@ def web_session_login(request):
     ):
         return JsonResponse({"error": "Invalid sign-in request."}, status=400)
 
+    if limited := throttle_response(request, "login", data.get("username", "")):
+        return limited
     user = authenticate(
         request, username=data.get("username", "").strip(), password=data.get("password", ""),
     )
@@ -123,6 +126,8 @@ def user_edit(request, user_id):
 def legacy_account_action(request, user_id, action):
     """Keep existing POST action URLs using the same scoped account service."""
     account = get_object_or_404(user_queryset_for_user(request.user), pk=user_id)
+    if action == "reset" and (limited := throttle_response(request, "staff_mail", str(account.pk))):
+        return limited
     try:
         messages.success(request, perform_account_action(request, account, action))
     except HttpError as error:

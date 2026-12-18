@@ -1,18 +1,22 @@
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from typing import Literal
 
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db.models import Count, Q, Sum
 from django.http import Http404
 from django.urls import reverse
 from ninja import Router, Schema
 from ninja.errors import HttpError
 
+from annual_targets.models import MemberAnnualTarget
+from contributions.models import Contribution
 from members.access import can_exchange_member_csv, can_manage_member_account, member_queryset_for_user
+from members.forms import PROFILE_FIELDS
 from members.models import Member
 from members.services import MemberAlreadyReviewed, review_member
-from web.access import MEMBER_MANAGEMENT_ROLES
+from web.access import FINANCE_MANAGEMENT_ROLES, MEMBER_MANAGEMENT_ROLES, scope_queryset_to_church
 
 router = Router(tags=["Washarika"])
 
@@ -122,7 +126,7 @@ def directory_data(actor, page, *, pending=False, q="", approval_status="", acti
         "create": reverse("web_member_create"),
     }
     if can_exchange_member_csv(actor):
-        links.update(upload=reverse("web_member_csv_import"), export=reverse("web_member_csv_export"))
+        links.update(upload=reverse("web_member_csv_import"), export=reverse("web-api-v1:member_csv_export_download"))
     return {
         "items": [serialize_row(actor, member) for member in result],
         "count": result.paginator.count, "page": result.number, "pages": result.paginator.num_pages,
@@ -155,3 +159,99 @@ def member_review(request, member_id: int, payload: Review):
     except MemberAlreadyReviewed as exc:
         raise HttpError(409, str(exc)) from exc
     return {"approval_status": member.approval_status}
+
+
+class Pledge(Schema):
+    """One annual financial target belonging to the member."""
+
+    id: int
+    category: str
+    year: int
+    target: Decimal
+    contributed: Decimal
+    remaining: Decimal
+    completion: Decimal
+    edit_url: str | None
+
+
+class MemberContribution(Schema):
+    """One recent posted transaction with an optional staff edit link."""
+
+    id: int
+    category: str
+    date: date
+    week: int
+    amount: Decimal
+    source: str
+    edit_url: str | None
+
+
+class MemberProfile(MemberRow):
+    """Member profile, personal details, and scoped contribution history."""
+
+    email: str
+    gender: str | None
+    marital_status: str | None
+    demographics: str | None
+    profile: dict[str, str | bool | None]
+    groups: list[str]
+    roles: list[str]
+    picture_url: str | None
+    approved_at: datetime | None
+    contributed: Decimal
+    contribution_count: int
+    target_total: Decimal
+    target_remaining: Decimal
+    targets: list[Pledge]
+    contributions: list[MemberContribution]
+    links: dict[str, str]
+
+
+@router.get("/{int:member_id}/", response={200: MemberProfile, 401: MemberError, 403: MemberError, 404: MemberError})
+def member_profile(request, member_id: int):
+    """Return the scoped member, profile sections, targets, and posted history."""
+    actor = request.user
+    require_member_access(actor)
+    member = member_queryset_for_user(actor).filter(pk=member_id).first()
+    if member is None:
+        raise HttpError(404, "Member not found.")
+    finance = actor.is_superuser or bool(actor.system_roles & FINANCE_MANAGEMENT_ROLES)
+    targets = scope_queryset_to_church(
+        MemberAnnualTarget.objects.filter(member=member), actor,
+    ).select_related("category", "financial_year")
+    contributions = scope_queryset_to_church(
+        Contribution.objects.filter(member=member, status="POSTED"), actor,
+    ).select_related("category", "contribution_week")
+    sums = targets.aggregate(target=Sum("target_amount"), remaining=Sum("remaining_amount"))
+    totals = contributions.aggregate(amount=Sum("amount"), count=Count("pk"))
+    profile = {name: getattr(member, name) for name in PROFILE_FIELDS}
+    links = {
+        "directory": reverse("web_members"),
+        "card": reverse("web_member_card", args=[member.pk]),
+    }
+    if finance:
+        links["add_pledge"] = f'{reverse("web_annual_target_create")}?member={member.pk}'
+    return {
+        **serialize_row(actor, member),
+        "email": member.user.email, "gender": member.get_gender_display(),
+        "marital_status": member.get_marital_status_display(), "demographics": member.demographics,
+        "profile": {key: value.isoformat() if isinstance(value, date) else value for key, value in profile.items()},
+        "groups": [group.name + ("" if group.is_active else " (inactive)") for group in member.church_groups.all()],
+        "roles": member.user.system_role_labels,
+        "picture_url": reverse("web_member_profile_picture", args=[member.pk]) if member.user.profile_picture else None,
+        "approved_at": member.approved_at, "contributed": totals["amount"] or 0,
+        "contribution_count": totals["count"], "target_total": sums["target"] or 0,
+        "target_remaining": sums["remaining"] or 0, "links": links,
+        "targets": [{
+            "id": row.pk, "category": row.category.name, "year": row.financial_year.year,
+            "target": row.target_amount, "contributed": row.contributed_amount,
+            "remaining": row.remaining_amount, "completion": row.completion_percentage,
+            "edit_url": reverse("web_annual_target_edit", args=[row.pk]) if finance else None,
+        } for row in targets.order_by("-financial_year__year", "category__name", "pk")],
+        "contributions": [{
+            "id": row.pk, "category": row.category.name, "date": row.contribution_date,
+            "week": row.contribution_week.week_number, "amount": row.amount, "source": row.source,
+            "edit_url": reverse("web_contribution_edit", args=[row.pk])
+            if finance and row.source != "ONLINE_PAYMENT" else None,
+        } for row in contributions.order_by("-contribution_date", "-created_at", "-pk")[:20]],
+    }

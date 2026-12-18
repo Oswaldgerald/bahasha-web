@@ -412,21 +412,70 @@ class MemberViewTests(TestCase):
     def test_member_profile_edit_links_open_matching_form_sections(self):
         detail_url = reverse("web_member_detail", args=[self.member.pk])
         edit_url = reverse("web_member_edit", args=[self.member.pk])
-        profile = self.client.get(detail_url)
-        editor = self.client.get(edit_url)
-        for section in ("personal-details", "church-membership", "login-account", "residence"):
-            with self.subTest(section=section):
-                self.assertContains(profile, f'href="{edit_url}#{section}"')
-                self.assertContains(editor, f'id="{section}"')
-
-        response = self.client.post(edit_url, {
+        profile_url = reverse("web-api-v1:member_profile", args=[self.member.pk])
+        options_url = reverse("web-api-v1:member_edit_options", args=[self.member.pk])
+        self.assertContains(self.client.get(detail_url), profile_url)
+        self.assertContains(self.client.get(edit_url), options_url)
+        self.assertEqual(self.client.get(profile_url).json()["edit_url"], edit_url)
+        self.assertEqual(self.client.get(options_url).json()["fields"]["residence_area"]["value"], "")
+        response = self.client.post(reverse("web-api-v1:member_update", args=[self.member.pk]), {
             "username": self.member.user.username, "full_name": self.member.user.full_name,
             "phone_country_code": "255", "phone_number": "700100022",
             "bahasha_number": self.member.bahasha_number, "approval_status": "APPROVED",
             "is_active": "on", "residence_area": "Mbezi",
         })
-        self.assertRedirects(response, detail_url)
-        self.assertContains(self.client.get(detail_url), "Mbezi")
+        self.assertEqual(response.json()["redirect"], detail_url)
+        self.assertEqual(self.client.get(profile_url).json()["profile"]["residence_area"], "Mbezi")
+
+    def test_staff_create_with_photo_and_update_without_changing_password(self):
+        create = reverse("web-api-v1:member_create")
+        payload = {
+            "username": "phase-two-member", "password": "Sample-Long-Password-542!",
+            "full_name": "Phase Two Member", "phone_country_code": "255",
+            "phone_number": "715100055", "bahasha_number": "PHASE-002",
+            "approval_status": "APPROVED", "church": str(self.other_church.pk),
+            "church_groups": [str(self.group.pk)], "is_baptized": "true",
+            "baptism_date": "2020-02-10",
+        }
+        guarded = Client(enforce_csrf_checks=True)
+        guarded.force_login(self.admin)
+        self.assertEqual(guarded.post(create, payload).status_code, 403)
+        self.assertEqual(self.client.post(create, payload | {"jumuiya": self.other_jumuiya.pk}).status_code, 422)
+        denied = self.client.post(create, payload | {"is_baptized": "false"}).json()
+        self.assertIn("baptism_date", denied["errors"])
+
+        image = BytesIO()
+        Image.new("RGB", (24, 24), color="blue").save(image, "PNG")
+        response = self.client.post(create, payload | {
+            "profile_picture": SimpleUploadedFile("phase-two.png", image.getvalue(), content_type="image/png"),
+        })
+        self.assertEqual(response.status_code, 201, response.content)
+        member = Member.objects.get(pk=response.json()["id"])
+        self.assertEqual(member.church_id, self.church.pk)
+        self.assertEqual(list(member.church_groups.all()), [self.group])
+        profile_url = reverse("web-api-v1:member_profile", args=[member.pk])
+        profile = self.client.get(profile_url).json()
+        self.assertTrue(profile["profile"]["is_baptized"])
+        self.assertEqual(profile["profile"]["baptism_date"], "2020-02-10")
+        self.assertEqual(self.client.get(profile["picture_url"]).status_code, 200)
+        self.assertContains(self.client.get(profile["links"]["card"]), profile_url)
+        options = self.client.get(reverse("web-api-v1:member_edit_options", args=[member.pk])).json()
+        self.assertEqual(options["fields"]["church_groups"]["value"], [str(self.group.pk)])
+        self.assertEqual(options["fields"]["is_baptized"]["value"], "true")
+        self.assertNotIn("password", options["fields"])
+        update = reverse("web-api-v1:member_update", args=[member.pk])
+        response = self.client.post(update, payload | {"remove_picture": "on", "is_active": "on"})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertIsNone(self.client.get(profile_url).json()["picture_url"])
+        member.user.refresh_from_db()
+        self.assertTrue(member.user.check_password(payload["password"]))
+
+    def test_member_profile_options_and_card_do_not_cross_churches(self):
+        for route in ("web-api-v1:member_profile", "web-api-v1:member_edit_options", "web_member_card"):
+            self.assertEqual(self.client.get(reverse(route, args=[self.other_member.pk])).status_code, 404)
+        self.assertEqual(
+            self.client.post(reverse("web-api-v1:member_update", args=[self.other_member.pk]), {}).status_code, 404,
+        )
 
     def test_jumuiya_options_are_limited_to_administrators_church(self):
         own_response = self.client.get(
@@ -545,9 +594,8 @@ class MemberRegistrationTests(TestCase):
         approve_url = reverse("web_member_approve", args=[member.pk])
         queue_api = reverse("web-api-v1:member_approval_queue")
         self.assertEqual(self.client.get(queue_api).json()["items"][0]["id"], member.pk)
-        self.assertContains(
-            self.client.get(reverse("web_member_detail", args=[member.pk])), approve_url,
-        )
+        profile = self.client.get(reverse("web-api-v1:member_profile", args=[member.pk])).json()
+        self.assertEqual(profile["review_url"], reverse("web-api-v1:member_review", args=[member.pk]))
         self.assertRedirects(
             self.client.post(approve_url, {"from_approvals": "1"}),
             queue_url,
@@ -725,21 +773,34 @@ class MemberCsvTests(TestCase):
         )
 
         response = self.client.post(
-            reverse("web_member_csv_import"),
+            reverse("web-api-v1:member_csv_upload"),
             {"file": uploaded_file},
         )
 
-        self.assertRedirects(response, reverse("web_members"))
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["redirect"], reverse("web_members"))
         self.assertTrue(Member.objects.filter(bahasha_number="CSV-B-030").exists())
+
+    def test_csv_api_reports_row_errors_without_saving_partial_import(self):
+        response = self.client.post(reverse("web-api-v1:member_csv_upload"), {"file": self.csv_file([
+            "Valid Row,0712345680,,CSV-001,,CSV-B-031,Male,Single,,,Yes",
+            "Invalid Row,bad-phone,,CSV-001,,CSV-B-032,Male,Single,,,Yes",
+        ])})
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json()["rows"][0]["row"], 3)
+        self.assertFalse(Member.objects.filter(bahasha_number="CSV-B-031").exists())
+        template = self.client.get(reverse("web-api-v1:member_csv_template_download"))
+        self.assertIn("text/csv", template["Content-Type"])
+        self.assertIn("bahasha_number", template.content.decode("utf-8-sig"))
 
     def test_csv_upload_view_uses_custom_bilingual_file_control(self):
         response = self.client.get(reverse("web_member_csv_import"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'data-member-csv-input="true"')
-        self.assertContains(response, "Drop your CSV file here")
-        self.assertContains(response, "Buruta faili hapa")
-        self.assertContains(response, "Maximum 2 MB")
+        self.assertContains(response, reverse("web-api-v1:member_csv_upload"))
+        config = self.client.get(reverse("web-api-v1:member_csv_options")).json()
+        self.assertEqual(config["max_rows"], 5000)
+        self.assertNotIn("password", config["columns"])
 
     def test_member_role_cannot_import_or_export_bulk_member_data(self):
         member_user = User.objects.create_user(

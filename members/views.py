@@ -1,9 +1,7 @@
-from .models import Member
-
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, models, transaction
-from django.http import HttpResponse, JsonResponse
+from django.db import IntegrityError, transaction
+from django.http import JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404
 from django.shortcuts import redirect
@@ -12,28 +10,19 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
-from annual_targets.models import MemberAnnualTarget
 from audit_logs.services import create_audit_log
 from churches.models import ChurchGroup
-from contributions.models import Contribution
 from jumuiya.models import Jumuiya
 from users.profile_pictures import profile_picture_response
 from members.access import (
-    can_manage_member_account,
     manageable_member_for_user,
     member_queryset_for_user,
     require_member_csv_access,
 )
 from members.services import MemberAlreadyReviewed, review_member
-from .csv_io import (
-    MemberCsvError,
-    MemberCsvImportError,
-    import_members_csv,
-    write_members_csv,
-)
-from .forms import MemberCreateForm, MemberCsvUploadForm, MemberEditForm, MemberRegistrationForm
+from members.web_editor import csv_download
+from .forms import MemberRegistrationForm
 from web.access import (
-    FINANCE_MANAGEMENT_ROLES,
     member_management_required,
     scope_queryset_to_church,
 )
@@ -101,13 +90,11 @@ def member_registration_complete(request):
     return render(request, "members/registration_complete.html")
 
 
+@never_cache
 @member_management_required
 def member_card(request, member_id):
-    """Render a compact member card used by list and detail interfaces."""
-
-    member = get_object_or_404(member_queryset_for_user(request.user), id=member_id)
-
-    return render(request, "members/card.html", {"member": member})
+    """Host the printable React card for an authorized member."""
+    return member_profile_host(request, member_id, "card")
 
 
 @never_cache
@@ -124,68 +111,29 @@ def member_approvals(request):
     return render(request, "members/react.html", {"approval_queue": True})
 
 
+@never_cache
 @member_management_required
+@require_GET
 def member_csv_import(request):
-    """Validate and import a UTF-8 member CSV as one transactional operation."""
-
+    """Host the React CSV importer for users with bulk data access."""
     require_member_csv_access(request.user)
-    import_errors = []
-    if request.method == "POST":
-        form = MemberCsvUploadForm(request.POST, request.FILES)
-        if form.is_valid():
-            try:
-                result = import_members_csv(form.cleaned_data["file"], request.user)
-            except MemberCsvImportError as error:
-                import_errors = error.errors
-            except MemberCsvError as error:
-                form.add_error("file", str(error))
-            else:
-                create_audit_log(
-                    user=request.user,
-                    church=request.user.church,
-                    action="OTHER",
-                    description=f"Imported {result.imported_count} members from CSV.",
-                    entity_type="Member CSV Import",
-                    request=request,
-                )
-                messages.success(
-                    request,
-                    f"{result.imported_count} members imported successfully.",
-                )
-                return redirect("web_members")
-    else:
-        form = MemberCsvUploadForm()
-
-    return render(
-        request,
-        "members/csv_import.html",
-        {"form": form, "import_errors": import_errors},
-    )
+    return member_screen(request, "csv", "member_csv_options", "member_csv_upload")
 
 
+@never_cache
 @member_management_required
 def member_csv_export(request):
-    """Stream authorized member records as a spreadsheet-safe CSV file."""
-
+    """Keep the legacy export URL available with its original access rules."""
     require_member_csv_access(request.user)
-    response = HttpResponse(content_type="text/csv; charset=utf-8")
-    response["Content-Disposition"] = 'attachment; filename="bahasha-members.csv"'
-    response.write("\ufeff")
-    members = member_queryset_for_user(request.user).order_by("user__full_name")
-    write_members_csv(response, members)
-    return response
+    return csv_download(member_queryset_for_user(request.user).order_by("user__full_name", "pk"), "bahasha-members.csv")
 
 
+@never_cache
 @member_management_required
 def member_csv_template(request):
-    """Download an empty member import template with canonical headers."""
-
+    """Keep the legacy template download URL available."""
     require_member_csv_access(request.user)
-    response = HttpResponse(content_type="text/csv; charset=utf-8")
-    response["Content-Disposition"] = 'attachment; filename="member-import-template.csv"'
-    response.write("\ufeff")
-    write_members_csv(response, [])
-    return response
+    return csv_download([], "member-import-template.csv")
 
 
 @member_management_required
@@ -245,46 +193,17 @@ def reject_member(request, member_id):
     return redirect("web_member_approvals" if request.POST.get("from_approvals") == "1" else "web_members")
 
 
+def member_profile_host(request, member_id, mode):
+    """Check scope before hosting a profile or printable card."""
+    get_object_or_404(member_queryset_for_user(request.user), pk=member_id)
+    return member_screen(request, mode, "member_profile", member_id=member_id)
+
+
+@never_cache
 @member_management_required
 def member_detail(request, member_id):
-    """Display one member and their church, group, and contribution context."""
-
-    member = get_object_or_404(member_queryset_for_user(request.user), id=member_id)
-
-    targets = MemberAnnualTarget.objects.filter(member=member).select_related(
-        "category", "financial_year"
-    )
-
-    posted_contributions = Contribution.objects.filter(
-        member=member,
-        status="POSTED",
-    ).select_related("category", "contribution_week")
-
-    total_contributed = (
-        posted_contributions.aggregate(total=models.Sum("amount"))["total"] or 0
-    )
-    contribution_count = posted_contributions.count()
-    target_summary = targets.aggregate(
-        total=models.Sum("target_amount"),
-        contributed=models.Sum("contributed_amount"),
-        remaining=models.Sum("remaining_amount"),
-    )
-    contributions = posted_contributions.order_by("-contribution_date", "-created_at")[
-        :20
-    ]
-
-    context = {
-        "member": member,
-        "targets": targets,
-        "contributions": contributions,
-        "contribution_count": contribution_count,
-        "total_contributed": total_contributed,
-        "target_summary": target_summary,
-        "can_manage_account": can_manage_member_account(request.user, member.user),
-        "can_manage_targets": request.user.is_superuser or bool(request.user.system_roles & FINANCE_MANAGEMENT_ROLES),
-    }
-
-    return render(request, "members/member_detail.html", context)
+    """Host the React member profile."""
+    return member_profile_host(request, member_id, "profile")
 
 
 @member_management_required
@@ -295,64 +214,28 @@ def member_profile_picture(request, member_id):
     return profile_picture_response(member.user)
 
 
+def member_screen(request, mode, data_endpoint, submit_endpoint=None, member_id=None):
+    """Mount a staff member screen with its versioned API URLs."""
+    args = [] if member_id is None else [member_id]
+    return render(request, "members/screen.html", {
+        "mode": mode,
+        "data_url": reverse(f"web-api-v1:{data_endpoint}", args=args),
+        "submit_url": reverse(f"web-api-v1:{submit_endpoint}", args=args) if submit_endpoint else "",
+    })
+
+
+@never_cache
 @member_management_required
+@require_GET
 def member_create(request):
-    """Create the linked user and member records through the domain service."""
-
-    if request.method == "POST":
-        form = MemberCreateForm(
-            request.POST,
-            request.FILES,
-            request_user=request.user,
-        )
-
-        if form.is_valid():
-            member = form.save()
-            create_audit_log(
-                user=request.user,
-                church=member.church,
-                action="MEMBER_CREATED",
-                description=f"Created member {member.user.full_name} with Bahasha number {member.bahasha_number}.",
-                entity_type="Member",
-                entity_id=member.id,
-                request=request,
-            )
-            messages.success(request, "Member created successfully.")
-            return redirect("web_members")
-    else:
-        form = MemberCreateForm(request_user=request.user)
-
-    return render(request, "members/create.html", {"form": form})
+    """Host the React Add Member screen."""
+    return member_screen(request, "create", "member_create_options", "member_create")
 
 
+@never_cache
 @member_management_required
+@require_GET
 def member_edit(request, member_id):
-    """Update a member and linked account while enforcing church ownership."""
-
-    member = manageable_member_for_user(request.user, member_id)
-
-    if request.method == "POST":
-        form = MemberEditForm(
-            request.POST,
-            request.FILES,
-            member=member,
-            request_user=request.user,
-        )
-
-        if form.is_valid():
-            member = form.save()
-            create_audit_log(
-                user=request.user,
-                church=member.church,
-                action="MEMBER_UPDATED",
-                description=f"Updated member {member.user.full_name}.",
-                entity_type="Member",
-                entity_id=member.id,
-                request=request,
-            )
-            messages.success(request, "Member updated successfully.")
-            return redirect("web_member_detail", member_id=member.pk)
-    else:
-        form = MemberEditForm(member=member, request_user=request.user)
-
-    return render(request, "members/edit.html", {"form": form, "member": member})
+    """Host the React editor after checking account-level permissions."""
+    manageable_member_for_user(request.user, member_id)
+    return member_screen(request, "edit", "member_edit_options", "member_update", member_id)

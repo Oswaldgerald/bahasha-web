@@ -198,7 +198,8 @@
 
 .member-csv-dropzone:hover,
 .member-csv-dropzone:focus-within,
-.member-import-file.is-dragging .member-csv-dropzone {
+.member-import-file.is-dragging .member-csv-dropzone,
+.member-csv-dropzone.is-dragging {
     background: #f6f3ff;
     border-color: #305f92;
     box-shadow: 0 0 0 3px rgba(86, 60, 160, 0.1);

@@ -7,13 +7,13 @@ same origin. Keep the Flutter bearer-token API at `/api/v1/` unchanged.
 ## Current state and migration order
 
 These are browser workflows, not one migration per template. API paths below
-are relative to `/web-api/v1/`. Phase 1 and the directory/approvals part of
-phase 2 are implemented; later contracts are proposed.
+are relative to `/web-api/v1/`. Phases 1 and 2 are implemented;
+later contracts are proposed.
 
 | Phase | Module | Current state | Django API needed |
 | --- | --- | --- | --- |
 | 1 | Staff shell and dashboard | React at `/web/dashboard/`; other staff pages still use the legacy shell | `GET session/` for identity, capabilities, and workspace; `GET dashboard/` for scoped totals, active period, category performance, and recent activity |
-| 2 | Member management | React directory and approvals; profile, print card, Add/Edit, and CSV tools retain their Django routes | Implemented: `GET members/`, `GET members/approvals/`, `POST members/{id}/review/`. Next: member create, detail/edit, scoped form options, and CSV tools |
+| 2 | Member management | React directory, approvals, Add/Edit, profile, print card, and CSV importer | `members/` list/create, `members/{id}/` profile/update, `members/form/` and `members/{id}/form/` options, approval queue and review, and `members/csv/` upload/configuration plus template and export downloads |
 | 3 | Church configuration | Django church settings, workspace selection, church groups, and Jumuiya | Church profile and workspace endpoints, plus group and Jumuiya lists and forms |
 | 4 | Users and accounts | Django user list, multi-role forms, activate/deactivate, staff reset action, self-profile and password change | Users and role options, account actions, self-profile/photo, password change and recovery |
 | 5 | Finance setup | Django category, financial-year, contribution-week, and annual-target screens | Scoped lists and forms, week generation/activation/closure, member pledges, and server-calculated target results |
@@ -53,4 +53,7 @@ The staff dashboard has its own API documentation at `/web-api/v1/docs`.
 Both endpoints use the existing Django session and return 401 without a
 session and 403 without a staff role. The directory and approvals now share
 this shell; approval/rejection requires CSRF and returns 409 for an application
-that is no longer pending. Next: React Add/Edit Member and profile.
+that is no longer pending. The staff editor submits multipart data to the
+existing Django forms; photos remain private and CSV imports are atomic.
+Public registration is already React and its confirmation remains in phase 8.
+Next: church configuration.

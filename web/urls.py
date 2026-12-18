@@ -52,6 +52,7 @@ urlpatterns = [
         member_views.member_profile_picture,
         name="web_member_profile_picture",
     ),
+    path("members/<int:member_id>/card/", member_views.member_card, name="web_member_card"),
     path(
         "members/<int:member_id>/approve/",
         member_views.approve_member,

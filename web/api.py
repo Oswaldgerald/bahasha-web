@@ -7,7 +7,7 @@ from ninja.errors import HttpError
 from ninja.security import django_auth
 
 from dashboard.services import dashboard_data
-from members.web_api import router as members_router
+from members.web_editor import router as members_router
 from web.context_processors import current_workspace, staff_capabilities
 from web.navigation import staff_navigation
 

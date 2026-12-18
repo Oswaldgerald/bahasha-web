@@ -1,0 +1,196 @@
+import React, {useEffect, useRef, useState} from "react";
+import {ArrowLeft, ArrowRight, Eye, EyeOff, Save, UserRound} from "lucide-react";
+import {sections} from "./memberFields";
+import {csrfToken, memberRequest} from "./memberTransfer";
+
+export function Errors({messages, id}) {
+    return messages?.length > 0 && <ul className="errorlist" id={id}>{messages.map((message, i) => <li key={i}>{message}</li>)}</ul>;
+}
+
+function Choice({spec, value, onChange, ...props}) {
+    const ref = useRef(null);
+    const initialValue = useRef(value);
+    useEffect(() => {
+        const select = ref.current;
+        const searchable = ["church", "jumuiya", "phone_country_code"].includes(props.name);
+        if (!window.Choices || spec.disabled || (spec.kind !== "multiple" && !searchable)) return;
+        const widget = new window.Choices(select, {
+            allowHTML: false, shouldSort: false, removeItemButton: spec.kind === "multiple",
+            itemSelectText: "", searchPlaceholderValue: "Search / Tafuta", noResultsText: "No matches / Hakuna matokeo",
+            labelId: props.id + "-label",
+        });
+        return () => widget.destroy();
+    }, []);
+    return <select ref={ref} {...props} multiple={spec.kind === "multiple"} defaultValue={initialValue.current}
+        onChange={event => onChange(spec.kind === "multiple"
+            ? Array.from(event.target.selectedOptions, option => option.value) : event.target.value)}>
+        {spec.choices.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+    </select>;
+}
+
+function Field({definition: [name, label, sw], spec, value, messages, onChange}) {
+    const [show, setShow] = useState(false);
+    const id = "member-" + name;
+    const props = {id, name, required: spec.required, disabled: spec.disabled,
+        "aria-invalid": messages ? true : undefined, "aria-describedby": messages ? id + "-errors" : undefined};
+    if (name === "church" && spec.disabled && value && !messages) return null;
+    return <div className={`form-field${["multiple", "textarea"].includes(spec.kind) ? " form-field-wide" : ""}`}>
+        {spec.kind === "checkbox" ? <label className="checkbox-field">
+            <input {...props} type="checkbox" checked={value} onChange={event => onChange(event.target.checked)} />
+            <span>{label} <small className="field-translation" lang="sw">{sw}</small></span>
+        </label> : <>
+            <label id={id + "-label"} htmlFor={id}>{label} <small className="field-translation" lang="sw">{sw}</small></label>
+            {["select", "multiple"].includes(spec.kind)
+                ? <Choice {...props} spec={spec} value={value} onChange={onChange} />
+                : spec.kind === "textarea" ? <textarea {...props} rows={3} maxLength={spec.max_length ?? undefined} value={value} onChange={event => onChange(event.target.value)} />
+                : <div className={spec.kind === "password" ? "member-password" : undefined}>
+                    <input {...props} type={name === "phone_number" ? "tel" : show ? "text" : spec.kind} value={value}
+                        maxLength={spec.max_length ?? undefined}
+                        autoComplete={spec.kind === "password" ? "new-password" : undefined}
+                        onChange={event => onChange(event.target.value)} />
+                    {spec.kind === "password" && <button type="button" className="icon-action" title={show ? "Hide password" : "Show password"}
+                        aria-label={show ? "Hide password" : "Show password"} onClick={() => setShow(!show)}>
+                        {show ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                    </button>}
+                </div>}
+        </>}
+        <Errors messages={messages} id={id + "-errors"} />
+    </div>;
+}
+
+function sectionFromHash() {
+    return Math.max(0, sections.findIndex(([id]) => "#" + id === window.location.hash));
+}
+
+export function MemberEditor({config, url, submitUrl, edit}) {
+    const [fields, setFields] = useState(config.fields);
+    const [values, setValues] = useState(() => Object.fromEntries(Object.entries(fields).map(([name, spec]) => [name, spec.value])));
+    const [step, setStep] = useState(sectionFromHash);
+    const [errors, setErrors] = useState({});
+    const [photo, setPhoto] = useState(null);
+    const [preview, setPreview] = useState(null);
+    const [busy, setBusy] = useState(false);
+    const [optionsBusy, setOptionsBusy] = useState(false);
+    const [optionError, setOptionError] = useState("");
+    const [revision, setRevision] = useState(0);
+    const heading = useRef(null);
+    const [section, title, sw, definitions] = sections[step];
+    useEffect(() => {
+        if (!photo) {setPreview(null); return;}
+        const objectUrl = URL.createObjectURL(photo);
+        setPreview(objectUrl);
+        return () => URL.revokeObjectURL(objectUrl);
+    }, [photo]);
+
+    function go(index) {
+        setStep(index);
+        window.history.replaceState(null, "", "#" + sections[index][0]);
+        requestAnimationFrame(() => heading.current?.focus());
+    }
+
+    function update(name, value) {
+        setValues(previous => {
+            const next = {...previous, [name]: value};
+            if (name === "church") Object.assign(next, {jumuiya: "", church_groups: []});
+            if (value !== "true" && name === "is_baptized") next.baptism_date = "";
+            if (value !== "true" && name === "is_confirmed") next.confirmation_date = "";
+            return next;
+        });
+        if (name === "church") loadOptions(value);
+    }
+
+    async function loadOptions(church) {
+        setOptionsBusy(true);
+        setOptionError("");
+        try {
+            const updated = await memberRequest(url + "?" + new URLSearchParams({church}));
+            setFields(updated.fields);
+            setRevision(value => value + 1);
+        } catch (error) {
+            setOptionError(error.message);
+        } finally {
+            setOptionsBusy(false);
+        }
+    }
+
+    async function submit(event) {
+        event.preventDefault();
+        if (busy || optionsBusy || optionError) return;
+        if (step < sections.length - 1) {go(step + 1); return;}
+        const payload = new FormData();
+        for (const [key, value] of Object.entries(values)) {
+            if (fields[key].disabled || fields[key].kind === "file") continue;
+            if (Array.isArray(value)) value.forEach(item => payload.append(key, item));
+            else if (typeof value === "boolean") {if (value) payload.append(key, "on");}
+            else payload.append(key, value);
+        }
+        if (photo) payload.append("profile_picture", photo);
+        setBusy(true);
+        setErrors({});
+        try {
+            const result = await memberRequest(submitUrl, {method: "POST", headers: {"X-CSRFToken": csrfToken()}, body: payload});
+            window.location.assign(result.redirect);
+        } catch (error) {
+            const messages = error.result?.errors ?? {__all__: [error.message]};
+            setErrors(messages);
+            const target = sections.findIndex(([, , , list]) => list.some(([name]) => messages[name]));
+            if (messages.profile_picture) go(0);
+            else if (target >= 0) go(target);
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    const image = preview || (!values.remove_picture && config.picture_url);
+    return <form className="member-form" onSubmit={submit}>
+        <h1 className="staff-member-title">{edit ? `Edit ${config.name}` : "Add Member"} <small lang="sw">{edit ? "Hariri msharika" : "Ongeza msharika"}</small></h1>
+        <nav className="member-form-steps" aria-label="Member form sections">
+            {sections.map(([id, label], index) => <button key={id} className="btn-secondary" type="button"
+                aria-current={step === index ? "step" : undefined} onClick={() => go(index)}>{index + 1}. {label}</button>)}
+        </nav>
+        <section className="card member-form-section" id={section} aria-labelledby="member-step">
+            <div className="member-section-heading"><div>
+                <h2 id="member-step" ref={heading} tabIndex={-1}>{title}</h2><p lang="sw">{sw}</p>
+            </div><small>{step + 1} / {sections.length}</small></div>
+            <div role="alert"><Errors messages={errors.__all__} /></div>
+            {step === 0 && <div className="member-photo-editor">
+                <div className="member-photo-preview">{image ? <img src={image} alt="Member photo preview" /> : <UserRound aria-hidden="true" />}</div>
+                <div className="member-photo-controls">
+                    <label htmlFor="member-photo">Member photo <small lang="sw">Picha ya msharika</small></label>
+                    <input key={step} id="member-photo" type="file" accept="image/jpeg,image/png,image/webp"
+                        onChange={event => setPhoto(event.target.files[0] ?? null)} />
+                    <small>JPEG, PNG, or WebP, up to 5 MB.</small>
+                    {photo && <button type="button" className="btn-secondary" onClick={() => {
+                        document.getElementById("member-photo").value = "";
+                        setPhoto(null);
+                    }}>Clear {photo.name}</button>}
+                    {config.picture_url && <label className="member-remove-photo"><input type="checkbox"
+                        checked={values.remove_picture} onChange={event => update("remove_picture", event.target.checked)} /> Remove current photo</label>}
+                    <Errors messages={errors.profile_picture} />
+                </div>
+            </div>}
+            {optionError && <div role="alert">{optionError} <button type="button" className="btn-secondary" onClick={() => loadOptions(values.church)}>Retry</button></div>}
+            <fieldset className="member-editor-fields" disabled={busy || optionsBusy}>
+                <div className="form-grid member-form-grid">
+                    {definitions.map(definition => {
+                        const [name] = definition;
+                        const status = {baptism_date: "is_baptized", confirmation_date: "is_confirmed"}[name];
+                        if (!fields[name] || (status && values[status] !== "true" && !values[name] && !errors[name])) return null;
+                        const dependent = ["jumuiya", "church_groups"].includes(name);
+                        return <Field key={dependent ? name + revision : name} definition={definition} spec={fields[name]}
+                            value={values[name]} messages={errors[name]} onChange={value => update(name, value)} />;
+                    })}
+                </div>
+            </fieldset>
+            {step === 1 && <a href={config.groups_url}>Manage church groups <span lang="sw">· Simamia vikundi</span></a>}
+        </section>
+        <div className="member-form-actions">
+            <a className="btn-secondary" href={config.cancel_url}>Cancel · Ghairi</a>
+            {step > 0 && <button className="btn-secondary" type="button" onClick={() => go(step - 1)}><ArrowLeft aria-hidden="true" /> Back · Rudi</button>}
+            <button className="btn-primary" type="submit" disabled={busy || optionsBusy || Boolean(optionError)}>
+                {step === sections.length - 1 ? <><Save aria-hidden="true" /> {busy ? "Saving…" : "Save Member · Hifadhi msharika"}</>
+                    : <>Continue · Endelea <ArrowRight aria-hidden="true" /></>}
+            </button>
+        </div>
+    </form>;
+}

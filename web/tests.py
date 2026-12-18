@@ -334,12 +334,10 @@ class WebAccessControlTests(TestCase):
         response = self.client.post(reverse("web_church_workspace_update"), {"church": self.church.pk})
         self.assertEqual(response.status_code, 403)
         self.assertNotIn("workspace_church_id", self.client.session)
-        response = self.client.get(reverse("web_member_create"))
-        self.assertTrue(response.context["form"].fields["church"].disabled)
-        self.assertContains(response, self.church.church_name)
-        self.assertContains(response, '<span class="field-translation" lang="sw">Kanisa</span>', html=True)
-        self.assertContains(response, "Jina kamili")
-        self.assertContains(response, "Hifadhi msharika")
+        response = self.client.get(reverse("web-api-v1:member_create_options"))
+        church = response.json()["fields"]["church"]
+        self.assertTrue(church["disabled"])
+        self.assertEqual(church["value"], str(self.church.pk))
 
     def test_superuser_workspace_scopes_forms_lists_and_writes(self):
         admin = self.create_user("ADMIN", 10)
@@ -385,7 +383,7 @@ class WebAccessControlTests(TestCase):
         session["workspace_church_id"] = inactive_church.pk
         session.save()
         routes = (
-            "web_member_create", "web_user_create", "web_jumuiya_create",
+            "web_user_create", "web_jumuiya_create",
             "web_church_group_create", "web_financial_year_create",
             "web_contribution_week_create", "web_contribution_week_generate",
             "web_category_create", "web_annual_target_create", "web_contribution_create",
@@ -398,6 +396,9 @@ class WebAccessControlTests(TestCase):
                 field = response.context["form"]["church"]
                 self.assertTrue(field.field.disabled)
                 self.assertEqual(str(field.value()), str(self.church.pk))
+        options = self.client.get(reverse("web-api-v1:member_create_options")).json()
+        self.assertTrue(options["fields"]["church"]["disabled"])
+        self.assertEqual(options["fields"]["church"]["value"], str(self.church.pk))
         self.assertNotIn("workspace_church_id", self.client.session)
         self.assertNotContains(self.client.get(reverse("web_churches")), "Apply Church")
         response = self.client.post(reverse("web_financial_year_create"), {
@@ -408,8 +409,8 @@ class WebAccessControlTests(TestCase):
 
         inactive_church.is_active = True
         inactive_church.save()
-        response = self.client.get(reverse("web_member_create"))
-        self.assertFalse(response.context["form"].fields["church"].disabled)
+        response = self.client.get(reverse("web-api-v1:member_create_options"))
+        self.assertFalse(response.json()["fields"]["church"]["disabled"])
 
     def test_financial_pages_and_filters_are_scoped_to_the_users_church(self):
         admin = self.create_user("ADMIN", 5)

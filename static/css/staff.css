@@ -93,3 +93,59 @@
     color: var(--color-text-muted, #53616b);
     margin-top: 4px;
 }
+
+.member-form-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.member-form-steps [aria-current="step"] {
+    border-color: var(--color-primary);
+    background: #eaf1f8;
+}
+
+.member-editor-fields {
+    min-width: 0;
+    padding: 0;
+    margin: 0 0 12px;
+    border: 0;
+}
+
+.member-password {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.member-password input {
+    min-width: 0;
+}
+
+.staff-member-profile > section,
+.staff-member-profile > div {
+    margin-bottom: 16px;
+}
+
+.staff-member-profile .member-details-grid {
+    padding-inline: 16px;
+    padding-bottom: 16px;
+    overflow-wrap: anywhere;
+}
+
+.staff-member-profile .member-approval-card .member-profile-actions,
+.staff-member-profile .member-details-card .member-profile-actions {
+    padding: 0 16px 16px;
+}
+
+.staff-member-profile .member-group-memberships {
+    margin-inline: 16px;
+    padding-bottom: 16px;
+}
+
+@media print {
+    .staff-shell .site-footer,
+    .staff-shell .flash-stack {
+        display: none !important;
+    }
+}

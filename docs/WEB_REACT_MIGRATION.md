@@ -6,12 +6,12 @@ same origin. Keep the Flutter bearer-token API at `/api/v1/` unchanged.
 
 ## Current state and migration order
 
-These are browser workflows, not one migration per template. The proposed API
-paths below are relative to `/web-api/v1/` and do not exist yet.
+These are browser workflows, not one migration per template. API paths below
+are relative to `/web-api/v1/`. Phase 1 is implemented; later contracts are proposed.
 
 | Phase | Module | Current state | Django API needed |
 | --- | --- | --- | --- |
-| 1 | Staff shell and dashboard | Django sidebar, navbar, footer, workspace indicator, and dashboard | `GET session/` for identity, capabilities, and workspace; `GET dashboard/` for scoped totals, active period, category performance, and recent activity |
+| 1 | Staff shell and dashboard | React at `/web/dashboard/`; other staff pages still use the legacy shell | `GET session/` for identity, capabilities, and workspace; `GET dashboard/` for scoped totals, active period, category performance, and recent activity |
 | 2 | Member management | Django list, profile, print card, Add/Edit forms, approvals, and CSV tools | `members/` list/create, `members/{id}/` detail/edit, scoped form options, approval/rejection, photo, CSV template/import/export |
 | 3 | Church configuration | Django church settings, workspace selection, church groups, and Jumuiya | Church profile and workspace endpoints, plus group and Jumuiya lists and forms |
 | 4 | Users and accounts | Django user list, multi-role forms, activate/deactivate, staff reset action, self-profile and password change | Users and role options, account actions, self-profile/photo, password change and recovery |
@@ -32,10 +32,9 @@ product UI migration. Leave it available to authorized administrators.
 - Use Django session cookies and CSRF protection for browser writes. Return
   structured errors to React: unauthenticated, forbidden, validation, and
   conflict responses must be distinguishable from one another.
-- Apply workspace resolution to the new browser API namespace before exposing
-  staff records. Currently the superuser working church is resolved only for
-  paths starting with `/web/`. Test assigned staff, superusers in one-church
-  mode, superusers with a selected workspace, and cross-church access.
+- The workspace middleware applies the same scope to `/web/` and
+  `/web-api/v1/`: assigned church for staff, and the selected or sole active
+  church for superusers, with an all-churches mode for superusers.
 - React can show or hide actions using session capabilities. Django must enforce
   the same rules on every list, detail, write, download, and photo endpoint.
   Inherited churches must be resolved server-side, not trusted from form data.
@@ -49,8 +48,7 @@ product UI migration. Leave it available to authorized administrators.
 
 ## First implementation
 
-Start with `GET /web-api/v1/session/` and the scope regression tests, then expose
-dashboard data using shared backend queries and mount the first authenticated
-React screen. Follow it with the member list and approvals, then Add/Edit Member.
-This checks the read and write patterns on real workflows before migrating
-financial screens.
+The staff dashboard has its own API documentation at `/web-api/v1/docs`.
+Both endpoints use the existing Django session and return 401 without a
+session and 403 without a staff role. Next: member list and approvals, then
+Add/Edit Member using the same React shell.

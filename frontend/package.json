@@ -2,9 +2,10 @@
   "name": "bahasha-web",
   "private": true,
   "scripts": {
-    "build": "esbuild src/registration.jsx src/login.jsx --bundle --minify --define:process.env.NODE_ENV=\"'production'\" --outdir=dist/frontend"
+    "build": "esbuild src/registration.jsx src/login.jsx src/staff/dashboard.jsx --bundle --minify --define:process.env.NODE_ENV=\"'production'\" --entry-names=[name] --outdir=dist/frontend"
   },
   "dependencies": {
+    "lucide-react": "^1.94.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

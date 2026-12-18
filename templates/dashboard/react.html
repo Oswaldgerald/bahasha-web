@@ -1,0 +1,25 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Dashboard | Bahasha System</title>
+    <link rel="stylesheet" href="{% static 'css/base.css' %}">
+    <link rel="stylesheet" href="{% static 'css/layout.css' %}">
+    <link rel="stylesheet" href="{% static 'css/tables.css' %}">
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+    <link rel="stylesheet" href="{% static 'css/staff.css' %}">
+    <script src="{% static 'frontend/dashboard.js' %}" defer></script>
+</head>
+<body>
+    <div id="staff-root" data-page-title="Dashboard"
+        data-session-url="{% url 'web-api-v1:session' %}"
+        data-dashboard-url="{% url 'web-api-v1:dashboard' %}"
+        data-login-url="{% url 'login' %}?next={% url 'web_dashboard' %}">
+        <main class="staff-bootstrap">Loading dashboard&hellip;</main>
+    </div>
+    <div id="staff-csrf" hidden>{% csrf_token %}</div>
+    <noscript>JavaScript is required to use the Bahasha dashboard.</noscript>
+</body>
+</html>

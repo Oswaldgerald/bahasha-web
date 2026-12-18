@@ -68,27 +68,32 @@ def current_page(request):
     resolver_match = getattr(request, "resolver_match", None)
     route_name = resolver_match.url_name if resolver_match else None
     title, icon = PAGE_METADATA.get(route_name, DEFAULT_PAGE)
+    return {
+        "workspace_church": current_workspace(request),
+        "current_page": {"title": title, "icon": icon},
+        "access": staff_capabilities(request.user),
+    }
+
+
+def current_workspace(request):
+    """Return the church resolved for the session, or None for an unscoped request."""
     user = request.user
+    if not user.is_authenticated:
+        return None
+    return getattr(request, "workspace_church", None) if user.is_superuser else user.church
+
+
+def staff_capabilities(user):
+    """Share the same role-to-capability mapping across both shells."""
     is_superuser = user.is_authenticated and user.is_superuser
     roles = user.system_roles if user.is_authenticated else set()
     return {
-        "workspace_church": (
-            getattr(request, "workspace_church", None) if is_superuser
-            else user.church if user.is_authenticated
-            else None
-        ),
-        "current_page": {
-            "title": title,
-            "icon": icon,
-        },
-        "access": {
-            "dashboard": is_superuser or bool(roles & STAFF_DASHBOARD_ROLES),
-            "church_admin": is_superuser or bool(roles & CHURCH_ADMIN_ROLES),
-            "member_management": is_superuser or bool(roles & MEMBER_MANAGEMENT_ROLES),
-            "finance_management": is_superuser or bool(roles & FINANCE_MANAGEMENT_ROLES),
-            "reports": is_superuser or bool(roles & REPORT_ACCESS_ROLES),
-            "notifications": is_superuser or bool(roles & NOTIFICATION_MANAGEMENT_ROLES),
-            "audit": is_superuser or bool(roles & AUDIT_ACCESS_ROLES),
-            "system_admin": is_superuser,
-        },
+        "dashboard": is_superuser or bool(roles & STAFF_DASHBOARD_ROLES),
+        "church_admin": is_superuser or bool(roles & CHURCH_ADMIN_ROLES),
+        "member_management": is_superuser or bool(roles & MEMBER_MANAGEMENT_ROLES),
+        "finance_management": is_superuser or bool(roles & FINANCE_MANAGEMENT_ROLES),
+        "reports": is_superuser or bool(roles & REPORT_ACCESS_ROLES),
+        "notifications": is_superuser or bool(roles & NOTIFICATION_MANAGEMENT_ROLES),
+        "audit": is_superuser or bool(roles & AUDIT_ACCESS_ROLES),
+        "system_admin": is_superuser,
     }

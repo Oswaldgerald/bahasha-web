@@ -1,0 +1,82 @@
+.staff-bootstrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 24px;
+    color: var(--color-text-muted, #53616b);
+}
+
+.staff-bootstrap h2 {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 1.15rem;
+}
+
+.staff-shell .account-dropdown[hidden] {
+    display: none;
+}
+
+.staff-activity {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.staff-activity > .card {
+    min-width: 0;
+    padding: 0;
+}
+
+.staff-activity-heading,
+.staff-activity-list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    padding: 14px 16px;
+}
+
+.staff-activity-heading h2 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.staff-activity-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.staff-activity-list li {
+    border-top: 1px solid var(--color-border, #dce1e6);
+    overflow-wrap: anywhere;
+}
+
+.staff-activity-list time,
+.staff-activity-empty {
+    color: var(--color-text-muted, #53616b);
+    font-size: 0.875rem;
+}
+
+.staff-activity-list time {
+    display: block;
+    margin-top: 4px;
+}
+
+.staff-activity-empty {
+    margin: 0;
+    padding: 0 16px 16px;
+}
+
+@media (max-width: 760px) {
+    body:has(.staff-shell.navigation-open) {
+        overflow: hidden;
+    }
+
+    .staff-shell .sidebar-backdrop:focus-visible {
+        outline-offset: -3px;
+    }
+}

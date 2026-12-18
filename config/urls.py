@@ -20,6 +20,7 @@ from django.urls import path, include
 
 from config.views import health_check
 from config.api import api
+from web.api import web_api
 
 admin.site.site_header = "Bahasha Administration"
 admin.site.site_title = "Bahasha Admin"
@@ -29,6 +30,7 @@ admin.site.site_url = "/web/dashboard/"
 urlpatterns = [
     path("health/", health_check, name="health_check"),
     path("api/v1/", api.urls),
+    path("web-api/v1/", web_api.urls),
     path("admin/", admin.site.urls),
     path("web/", include("web.urls")),
     path("", include("users.urls")),

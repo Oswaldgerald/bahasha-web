@@ -2,6 +2,7 @@ from functools import wraps
 
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
+from django.utils.cache import add_never_cache_headers
 
 from churches.models import Church
 
@@ -113,7 +114,11 @@ class ChurchWorkspaceMiddleware:
 
     def __call__(self, request):
         """Attach the working church without changing account ownership."""
-        if request.path_info.startswith("/web/") and request.user.is_authenticated and request.user.is_superuser:
+        if (
+            request.path_info.startswith(("/web/", "/web-api/v1/"))
+            and request.user.is_authenticated
+            and request.user.is_superuser
+        ):
             active_churches = Church.objects.filter(is_active=True)
             first_churches = list(active_churches.order_by("pk")[:2])
             request.single_church_workspace = len(first_churches) == 1
@@ -130,4 +135,7 @@ class ChurchWorkspaceMiddleware:
             if church:
                 request.user.workspace_church_id = church.pk
                 request.workspace_church = church
-        return self.get_response(request)
+        response = self.get_response(request)
+        if request.path_info.startswith("/web-api/v1/"):
+            add_never_cache_headers(response)
+        return response

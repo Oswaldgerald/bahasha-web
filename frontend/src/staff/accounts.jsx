@@ -1,6 +1,6 @@
 import React, {useEffect, useState} from "react";
 import {createRoot} from "react-dom/client";
-import {ChevronLeft, ChevronRight, KeyRound, ListFilter, Plus, SquarePen, UserCheck, UserX} from "lucide-react";
+import {ChevronLeft, ChevronRight, KeyRound, ListFilter, MailPlus, Plus, SquarePen, UserCheck, UserX} from "lucide-react";
 import {AccountEditor} from "./accountFields";
 import {csrfToken, memberRequest} from "./memberTransfer";
 import {StaffShell} from "./shell";
@@ -23,6 +23,7 @@ function Directory({data, refresh}) {
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState(null);
     const actions = [
+        ["setup", MailPlus, "Send setup link"],
         ["reset", KeyRound, "Send password reset link"],
         ["activate", UserCheck, "Activate account"],
         ["deactivate", UserX, "Deactivate account"],
@@ -73,10 +74,14 @@ function Directory({data, refresh}) {
                     <td data-label="User" className="table-primary"><strong>{account.name}</strong><small>{account.username}</small>{account.email && <small>{account.email}</small>}</td>
                     <td data-label="Phone">{account.phone}</td><td data-label="Church">{account.church || "—"}</td>
                     <td data-label="Roles">{account.roles.join(", ") || "—"}</td>
-                    <td data-label="Status"><span className={`status-badge ${account.active ? "is-success" : "is-neutral"}`}>{account.active ? "Active" : "Inactive"}</span></td>
+                    <td data-label="Status"><span className={`status-badge ${account.active ? "is-success" : "is-neutral"}`}>{account.active ? "Active" : "Inactive"}</span>
+                        {account.password_pending && <small className="account-setup-status">
+                            {account.email ? "Password not set" : "Email needed for setup"}
+                        </small>}
+                    </td>
                     <td data-label="Actions"><div className="table-actions">
                         <a className="icon-action" href={account.edit_url} title="Edit user" aria-label={`Edit ${account.name}`}><SquarePen aria-hidden="true" /></a>
-                        {actions.filter(([action]) => action === "reset" ? account.reset_available
+                        {actions.filter(([action]) => action === "setup" ? account.setup_available : action === "reset" ? account.reset_available
                             : !account.is_self && (action === "activate") !== account.active).map(([action, Icon, label]) =>
                             <button key={action} type="button" className="icon-action" disabled={busy} title={label}
                                 aria-label={`${label}: ${account.name}`} onClick={() => act(account, action, label)}><Icon aria-hidden="true" /></button>)}

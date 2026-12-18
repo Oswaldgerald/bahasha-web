@@ -305,3 +305,8 @@
     .reporting-print .responsive-table td { display: table-cell; }
     .reporting-print .responsive-table td::before { display: none; }
 }
+.account-setup-status {
+    display: block;
+    margin-top: 4px;
+    color: var(--color-text-muted, #53616b);
+}

@@ -1,0 +1,10 @@
+Hello {{ account.full_name|default:account.username }},
+
+Your church has approved your Bahasha account. Use this link to create your first password:
+{{ setup_url }}
+
+Your sign-in username: {{ account.username }}
+
+If you did not expect this invitation, you can ignore it or contact your church office.
+
+Bahasha

@@ -1,4 +1,5 @@
 from typing import Literal
+from smtplib import SMTPException
 
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.forms import PasswordChangeForm, PasswordResetForm
@@ -12,9 +13,10 @@ from ninja.errors import HttpError
 
 from audit_logs.services import create_audit_log
 from users.account_services import TargetedPasswordResetForm, deliver_password_reset, user_queryset_for_user
+from users.account_setup import can_set_up_account, send_account_setup
 from users.forms import ProfileUpdateForm, UserCreateForm, UserForm
 from users.models import User
-from users.recovery import RecoveryConfirmSubmission
+from users.recovery import RecoveryConfirmSubmission, SetupConfirmSubmission
 from web.access import CHURCH_ADMIN_ROLES
 from web.form_specs import FieldSpec, error_payload, form_spec
 from web.pagination import paginate_queryset
@@ -77,7 +79,7 @@ class RecoveryRequest(Schema):
 class AccountAction(Schema):
     """A supported administrative account action."""
 
-    action: Literal["activate", "deactivate", "reset"]
+    action: Literal["activate", "deactivate", "reset", "setup"]
 
 
 class ActionResult(Schema):
@@ -99,6 +101,8 @@ class AccountRow(Schema):
     active: bool
     is_self: bool
     reset_available: bool
+    setup_available: bool
+    password_pending: bool
     edit_url: str
     action_url: str
 
@@ -204,7 +208,7 @@ def account_directory(request, q: str = "", role: str = "", account_status: str 
     """List visible user accounts with pagination and role/state filters."""
     actor = request.user
     require_account_admin(actor)
-    users = user_queryset_for_user(actor)
+    users = user_queryset_for_user(actor).select_related("member_profile__church")
     summary = users.aggregate(
         total=Count("pk"), active=Count("pk", filter=Q(is_active=True)),
         administrators=Count("pk", filter=User.with_system_role("ADMIN")),
@@ -228,6 +232,8 @@ def account_directory(request, q: str = "", role: str = "", account_status: str 
             "church": account.church.church_name if account.church else None, "active": account.is_active,
             "is_self": account.pk == actor.pk,
             "reset_available": bool(account.email and account.is_active and account.has_usable_password()),
+            "setup_available": can_set_up_account(account),
+            "password_pending": not account.has_usable_password(),
             "edit_url": reverse("web_user_edit", args=[account.pk]),
             "action_url": reverse("web-api-v1:account_action", args=[account.pk]),
         } for account in result],
@@ -266,6 +272,19 @@ def account_update(request, pk: int, payload: AccountFields):
 def perform_account_action(request, account, action):
     """Perform an authorized account state transition or send a targeted reset."""
     name = account.full_name or account.username
+    if action == "setup":
+        if not can_set_up_account(account):
+            raise HttpError(409, "Setup requires an active, approved member with an email address and no password.")
+        try:
+            sent = send_account_setup(request, account)
+        except (SMTPException, OSError) as exc:
+            raise HttpError(503, "The setup email could not be sent. Check email delivery and try again.") from exc
+        if not sent:
+            raise HttpError(503, "The setup email was not delivered to the mail backend.")
+        create_audit_log(user=request.user, church=account.church, action="OTHER",
+                         description=f"Sent a first-password setup link to {name}.",
+                         entity_type="User", entity_id=account.pk, request=request)
+        return f"Setup link sent to {name}."
     if action == "reset":
         if not account.email or not account.is_active or not account.has_usable_password():
             raise HttpError(409, "Password reset requires an active account with an email address and a usable password.")
@@ -284,7 +303,7 @@ def perform_account_action(request, account, action):
     return f"{name} {'activated' if account.is_active else 'deactivated'}."
 
 
-@router.post("/users/{int:pk}/action/", response={200: ActionResult, **WRITE_ERRORS})
+@router.post("/users/{int:pk}/action/", response={200: ActionResult, 503: Error, **WRITE_ERRORS})
 def account_action(request, pk: int, payload: AccountAction):
     """Apply the requested action only to a visible account."""
     return {"message": perform_account_action(request, managed_account(request.user, pk), payload.action)}
@@ -355,3 +374,11 @@ RESET_BODY = {"requestBody": {"required": True, "content": {"multipart/form-data
 def account_recovery_confirm(request, uidb64: str):
     """Complete a reset only after the email link was opened in this session."""
     return RecoveryConfirmSubmission.as_view()(request, uidb64=uidb64, token=RecoveryConfirmSubmission.reset_url_token)
+
+
+@router.post("/setup/{uidb64}/confirm/", auth=None, response={200: Saved, 409: Error, 422: Errors}, openapi_extra=RESET_BODY)
+@csrf_protect
+@transaction.atomic
+def account_setup_submit(request, uidb64: str):
+    """Set a first password only from an eligible browser-bound invitation."""
+    return SetupConfirmSubmission.as_view()(request, uidb64=uidb64, token=SetupConfirmSubmission.reset_url_token)

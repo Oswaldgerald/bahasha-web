@@ -5,7 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
-    <title>{% if mode == "registration" %}Registration Received{% else %}Password Recovery{% endif %} | Bahasha</title>
+    <title>{% if mode == "registration" %}Registration Received{% elif mode == "setup" or mode == "setup-complete" or mode == "setup-invalid" %}Account Setup{% else %}Password Recovery{% endif %} | Bahasha</title>
     <link rel="stylesheet" href="{% static 'css/base.css' %}">
     <link rel="stylesheet" href="{% static 'css/auth.css' %}">
     <script src="{% static 'frontend/recovery.js' %}" defer></script>

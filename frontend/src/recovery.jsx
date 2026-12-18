@@ -17,6 +17,13 @@ const states = {
         "You can now sign in with your new password.", "Sasa unaweza kuingia kwa kutumia nenosiri jipya.", BadgeCheck],
     invalid: ["Reset link expired or invalid", "Kiungo hakitumiki tena",
         "Request a new link to reset your password.", "Omba kiungo kipya cha kuweka upya nenosiri.", CircleAlert],
+    setup: ["Create your first password", "Weka nenosiri lako la kwanza", "", "", KeyRound],
+    "setup-complete": ["Your password is ready", "Nenosiri lako liko tayari",
+        "Sign in with the username in your setup email and the password you just created.",
+        "Ingia kwa jina la mtumiaji lililo kwenye barua pepe na nenosiri uliloweka.", BadgeCheck],
+    "setup-invalid": ["Setup link expired or invalid", "Kiungo cha kujiandikisha hakitumiki tena",
+        "Contact your church office for a new setup link. If you already created a password, sign in or reset it.",
+        "Wasiliana na ofisi ya kanisa ili upate kiungo kipya. Ikiwa tayari una nenosiri, ingia au liweke upya.", CircleAlert],
 };
 
 function RecoveryField({name, label, type, errors}) {
@@ -44,7 +51,7 @@ function PublicAuth() {
     const [busy, setBusy] = useState(false);
     const [errors, setErrors] = useState({});
     const [title, subtitle, message, messageSw, Icon] = states[mode];
-    const hasForm = mode === "request" || mode === "confirm";
+    const hasForm = ["request", "confirm", "setup"].includes(mode);
     const fields = mode === "request" ? [["email", "Email address", "email"]]
         : [["new_password1", "New password", "password"], ["new_password2", "Confirm new password", "password"]];
     async function save(event) {
@@ -61,6 +68,7 @@ function PublicAuth() {
             const data = await response.json().catch(() => ({}));
             if (response.ok && data.redirect) window.location.assign(data.redirect);
             else if (mode === "confirm" && response.status === 409) setMode("invalid");
+            else if (mode === "setup" && response.status === 409) setMode("setup-invalid");
             else setErrors(data.errors ?? {__all__: [data.detail ?? "The request could not be completed. Try again."]});
         } catch {
             setErrors({__all__: ["Could not reach Bahasha. Try again."]});
@@ -84,6 +92,7 @@ function PublicAuth() {
             </form>}
             <div className="recovery-links">
                 {["sent", "invalid"].includes(mode) && <a href={request}>Request another link</a>}
+                {mode === "setup-invalid" && <a href={request}>Forgot Password?</a>}
                 <a className={hasForm || ["sent", "invalid"].includes(mode) ? "auth-back-link" : "btn-primary"} href={login}>
                     <ArrowLeft aria-hidden="true" /> Back to sign in <small lang="sw">Rudi kuingia</small>
                 </a>

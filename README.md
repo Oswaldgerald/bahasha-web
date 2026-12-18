@@ -199,7 +199,11 @@ Choices.js enhancement, with Tanzania first and searchable country names and cal
 Member Management supports transactional CSV import and church-scoped CSV export.
 CSV files deliberately exclude usernames, passwords, profile photos, and church-group
 memberships. Imported accounts receive an internal username and an unusable password
-until an administrator explicitly sets one.
+until the member creates one. In Users & Roles, a church administrator can use
+**Send setup link** for an active, approved member with an email address. The
+email contains the generated username and a first-password link. If the email
+is missing, update it on the member profile first. No passwords are sent by
+email or added to the CSV. Configure SMTP before inviting real members.
 
 Use `{% block extra_css %}` and `{% block extra_js %}` in page templates when a feature needs isolated assets. Avoid inline styles and event handlers so browser issues remain easy to trace.
 

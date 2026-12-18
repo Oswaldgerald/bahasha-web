@@ -144,18 +144,20 @@ class ChurchCategoryDefaultsTests(TestCase):
 
     def test_new_church_receives_default_mobile_categories(self):
         response = self.client.post(
-            reverse("web_church_create"),
+            reverse("web-api-v1:configuration_church_create"),
             {
                 "church_code": "NEW-CAT",
                 "church_name": "New Category Church",
                 "parish": "",
                 "district": "",
                 "location": "",
-                "is_active": "on",
+                "is_active": True,
             },
+            content_type="application/json",
         )
 
-        self.assertRedirects(response, reverse("web_churches"))
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()["redirect"], reverse("web_churches"))
         church = Church.objects.get(church_code="NEW-CAT")
         self.assertSetEqual(
             set(church.contribution_categories.values_list("key", flat=True)),

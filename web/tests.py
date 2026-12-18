@@ -383,8 +383,7 @@ class WebAccessControlTests(TestCase):
         session["workspace_church_id"] = inactive_church.pk
         session.save()
         routes = (
-            "web_user_create", "web_jumuiya_create",
-            "web_church_group_create", "web_financial_year_create",
+            "web_user_create", "web_financial_year_create",
             "web_contribution_week_create", "web_contribution_week_generate",
             "web_category_create", "web_annual_target_create", "web_contribution_create",
             "web_excel_upload_create", "web_notification_create",
@@ -399,8 +398,12 @@ class WebAccessControlTests(TestCase):
         options = self.client.get(reverse("web-api-v1:member_create_options")).json()
         self.assertTrue(options["fields"]["church"]["disabled"])
         self.assertEqual(options["fields"]["church"]["value"], str(self.church.pk))
+        for name in ("configuration_group_form", "configuration_jumuiya_form"):
+            field = self.client.get(reverse(f"web-api-v1:{name}")).json()["fields"]["church"]
+            self.assertTrue(field["disabled"])
+            self.assertEqual(field["value"], str(self.church.pk))
         self.assertNotIn("workspace_church_id", self.client.session)
-        self.assertNotContains(self.client.get(reverse("web_churches")), "Apply Church")
+        self.assertIsNone(self.client.get(reverse("web-api-v1:configuration_churches")).json()["workspace"])
         response = self.client.post(reverse("web_financial_year_create"), {
             "year": 2027, "start_date": "2027-01-01", "end_date": "2027-12-31",
         })

@@ -16,17 +16,7 @@ from members.forms import MemberCreateForm, MemberCsvUploadForm, MemberEditForm
 from members.web_api import MemberError, require_member_access, router
 from web.access import workspace_church_id
 from web.context_processors import current_workspace
-
-class FieldSpec(Schema):
-    """Expose the presentation constraints of a validated Django form field."""
-
-    kind: str
-    required: bool
-    disabled: bool
-    max_length: int | None
-    value: str | bool | list[str]
-    choices: list[tuple[str, str]]
-
+from web.form_specs import FieldSpec, error_payload, form_spec
 
 class Editor(Schema):
     """Describe the editor fields, options, and allowed navigation."""
@@ -88,34 +78,6 @@ def editable_member(actor, member_id, *, lock=False):
         raise HttpError(403, str(exc)) from exc
 
 
-def form_spec(form, name, field):
-    """Serialize widget type, options, and initial value without credentials."""
-    widget = field.widget
-    value = form[name].value()
-    if isinstance(widget, forms.FileInput):
-        kind, value = "file", ""
-    elif isinstance(widget, forms.PasswordInput):
-        kind, value = "password", ""
-    elif isinstance(widget, forms.CheckboxInput):
-        kind, value = "checkbox", bool(value)
-    elif isinstance(widget, forms.SelectMultiple):
-        kind, value = "multiple", [str(item) for item in value or []]
-    elif isinstance(widget, forms.Select):
-        kind = "select"
-        if isinstance(field, forms.NullBooleanField):
-            value = {True: "true", False: "false"}.get(value, "unknown")
-    elif isinstance(widget, forms.Textarea):
-        kind = "textarea"
-    else:
-        kind = widget.attrs.get("type", widget.input_type)
-    return {
-        "kind": kind, "required": field.required, "disabled": field.disabled,
-        "max_length": getattr(field, "max_length", None),
-        "value": value if isinstance(value, (bool, list)) else str(value if value is not None else ""),
-        "choices": [(str(key), str(label)) for key, label in getattr(widget, "choices", [])],
-    }
-
-
 def editor_payload(actor, member=None, church=None):
     """Build a scoped form configuration, including dependent choices."""
     form = MemberEditForm(member=member, request_user=actor) if member else MemberCreateForm(request_user=actor)
@@ -131,11 +93,6 @@ def editor_payload(actor, member=None, church=None):
         "cancel_url": reverse("web_member_detail", args=[member.pk]) if member else reverse("web_members"),
         "groups_url": reverse("web_church_groups"),
     }
-
-
-def error_payload(form):
-    """Flatten Django validation errors for display next to React fields."""
-    return {"errors": {name: list(messages) for name, messages in form.errors.items()}}
 
 
 def multipart_schema(form_type):

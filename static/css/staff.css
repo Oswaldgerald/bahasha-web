@@ -94,6 +94,82 @@
     margin-top: 4px;
 }
 
+.config-directory,
+.config-editor {
+    display: grid;
+    gap: 18px;
+}
+
+.config-directory .list-toolbar {
+    margin-bottom: 0;
+}
+
+.config-editor {
+    max-width: 900px;
+    margin-inline: auto;
+}
+
+.config-workspace h2 {
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+.config-workspace-form,
+.config-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+}
+
+.config-workspace-form {
+    margin-top: 12px;
+}
+
+.config-workspace-form .form-field,
+.config-filters .form-field {
+    flex: 1 1 180px;
+    min-width: 0;
+}
+
+.config-workspace-form .form-field {
+    max-width: 520px;
+}
+
+.config-workspace-form .choices {
+    margin-bottom: 0;
+}
+
+.config-filters {
+    background: white;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+.config-filter-actions,
+.config-editor-actions,
+.config-checkbox {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.config-editor-actions {
+    justify-content: flex-end;
+}
+
+.config-checkbox input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+}
+
+.config-directory td {
+    overflow-wrap: anywhere;
+}
+
 .member-form-steps {
     display: flex;
     flex-wrap: wrap;

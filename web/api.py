@@ -7,6 +7,7 @@ from ninja.errors import HttpError
 from ninja.security import django_auth
 
 from dashboard.services import dashboard_data
+from churches.web_api import router as configuration_router
 from members.web_editor import router as members_router
 from web.context_processors import current_workspace, staff_capabilities
 from web.navigation import staff_navigation
@@ -123,6 +124,7 @@ web_api = NinjaAPI(
     auth=django_auth,
 )
 web_api.add_router("/members", members_router)
+web_api.add_router("/configuration", configuration_router)
 
 
 def require_staff(request):

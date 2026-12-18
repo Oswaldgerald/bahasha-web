@@ -360,15 +360,16 @@ class WebAccessControlTests(TestCase):
         self.assertTrue(form.fields["church"].disabled)
         self.assertEqual(form.initial["church"], self.church.pk)
         self.assertFalse(form.fields["financial_year"].queryset.exists())
-        self.assertEqual(self.client.get(reverse("web_financial_years")).context["financial_years"].paginator.count, 0)
-        response = self.client.post(reverse("web_financial_year_create"), {
+        years_url = reverse("web-api-v1:finance_directory", args=["financial-years"])
+        self.assertEqual(self.client.get(years_url).json()["count"], 0)
+        response = self.client.post(years_url, {"fields": {
             "church": other.pk, "year": 2027,
             "start_date": "2027-01-01", "end_date": "2027-12-31",
-        })
-        self.assertRedirects(response, reverse("web_financial_years"))
+        }}, content_type="application/json")
+        self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(FinancialYear.objects.get(year=2027).church, self.church)
         self.assertRedirects(self.client.post(workspace_url, {"church": ""}), settings_url)
-        self.assertEqual(self.client.get(reverse("web_financial_years")).context["financial_years"].paginator.count, 2)
+        self.assertEqual(self.client.get(years_url).json()["count"], 2)
 
     def test_only_active_church_is_inherited_on_all_operational_create_forms(self):
         admin = self.create_user("ADMIN", 11)
@@ -383,9 +384,7 @@ class WebAccessControlTests(TestCase):
         session["workspace_church_id"] = inactive_church.pk
         session.save()
         routes = (
-            "web_financial_year_create",
-            "web_contribution_week_create", "web_contribution_week_generate",
-            "web_category_create", "web_annual_target_create", "web_contribution_create",
+            "web_contribution_create",
             "web_excel_upload_create", "web_notification_create",
         )
         for route in routes:
@@ -402,12 +401,16 @@ class WebAccessControlTests(TestCase):
             field = self.client.get(reverse(f"web-api-v1:{name}")).json()["fields"]["church"]
             self.assertTrue(field["disabled"])
             self.assertEqual(field["value"], str(self.church.pk))
+        for kind in ("categories", "financial-years", "weeks", "annual-targets"):
+            field = self.client.get(reverse("web-api-v1:finance_create_form", args=[kind])).json()["fields"]["church"]
+            self.assertTrue(field["disabled"])
+            self.assertEqual(field["value"], str(self.church.pk))
         self.assertNotIn("workspace_church_id", self.client.session)
         self.assertIsNone(self.client.get(reverse("web-api-v1:configuration_churches")).json()["workspace"])
-        response = self.client.post(reverse("web_financial_year_create"), {
+        response = self.client.post(reverse("web-api-v1:finance_create", args=["financial-years"]), {"fields": {
             "year": 2027, "start_date": "2027-01-01", "end_date": "2027-12-31",
-        })
-        self.assertRedirects(response, reverse("web_financial_years"))
+        }}, content_type="application/json")
+        self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(FinancialYear.objects.get(year=2027).church, self.church)
 
         inactive_church.is_active = True
@@ -435,9 +438,9 @@ class WebAccessControlTests(TestCase):
         )
         self.client.force_login(admin)
 
-        list_response = self.client.get(reverse("web_financial_years"))
+        list_response = self.client.get(reverse("web-api-v1:finance_directory", args=["financial-years"]))
         report_response = self.client.get(reverse("web_contribution_summary_report"))
 
-        self.assertQuerySetEqual(list_response.context["financial_years"], [own_year])
+        self.assertEqual([item["id"] for item in list_response.json()["items"]], [own_year.pk])
         self.assertQuerySetEqual(report_response.context["financial_years"], [own_year])
         self.assertNotContains(list_response, other_church.church_name)

@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 
 from churches.models import Church
@@ -43,21 +43,20 @@ class ContributionWeekListTests(TestCase):
         self.client.force_login(self.user)
 
     def test_week_list_places_most_recent_week_first_and_paginates(self):
-        response = self.client.get(reverse("web_contribution_weeks"))
+        url = reverse("web-api-v1:finance_directory", args=["weeks"])
+        self.assertContains(self.client.get(reverse("web_contribution_weeks")), url)
+        response = self.client.get(url)
 
         self.assertEqual(response.status_code, 200)
-        weeks = response.context["weeks"]
-        self.assertEqual(weeks.paginator.num_pages, 2)
-        self.assertEqual(weeks[0].week_number, 21)
-        self.assertContains(response, "Showing 1-20")
-        self.assertContains(response, "of 21 records")
-        self.assertContains(response, "page=2")
+        data = response.json()
+        self.assertEqual((data["pages"], data["start"], data["end"], data["count"]), (2, 1, 20, 21))
+        self.assertEqual(data["items"][0]["details"]["number"], 21)
 
         second_page = self.client.get(
-            reverse("web_contribution_weeks"),
+            url,
             {"page": 2},
         )
-        self.assertEqual(second_page.context["weeks"][0].week_number, 1)
+        self.assertEqual(second_page.json()["items"][0]["details"]["number"], 1)
 
     @patch("contribution_weeks.querysets.timezone.localdate")
     def test_current_calendar_week_precedes_future_weeks(self, localdate):
@@ -75,9 +74,9 @@ class ContributionWeekListTests(TestCase):
             sunday_date=date(2026, 12, 27),
         )
 
-        response = self.client.get(reverse("web_contribution_weeks"))
+        response = self.client.get(reverse("web-api-v1:finance_directory", args=["weeks"]))
 
-        self.assertEqual(response.context["weeks"][0], current_week)
+        self.assertEqual(response.json()["items"][0]["id"], current_week.pk)
 
     @patch("contribution_weeks.querysets.timezone.localdate")
     def test_explicitly_active_week_has_highest_priority(self, localdate):
@@ -96,9 +95,46 @@ class ContributionWeekListTests(TestCase):
             sunday_date=date(2026, 10, 4),
         )
 
-        response = self.client.get(reverse("web_contribution_weeks"))
+        response = self.client.get(reverse("web-api-v1:finance_directory", args=["weeks"]))
 
-        self.assertEqual(response.context["weeks"][0], active_week)
+        self.assertEqual(response.json()["items"][0]["id"], active_week.pk)
+
+    def test_generation_is_idempotent_and_rejects_a_foreign_year(self):
+        endpoint = reverse("web-api-v1:finance_generate")
+        form = self.client.get(reverse("web-api-v1:finance_generate_form")).json()
+        self.assertTrue(form["fields"]["church"]["disabled"])
+        self.assertEqual(form["fields"]["church"]["value"], str(self.church.pk))
+        foreign = Church.objects.create(church_code="WEEK-02", church_name="Other Church")
+        year = FinancialYear.objects.create(
+            church=foreign, year=2026, start_date=self.financial_year.start_date, end_date=self.financial_year.end_date,
+        )
+        response = self.client.post(endpoint, {"fields": {"church": foreign.pk, "financial_year": year.pk}},
+                                    content_type="application/json")
+        self.assertEqual(response.status_code, 422)
+        expected = ContributionWeek.objects.get(church=self.church, week_number=1).sunday_date
+        for count in (31, 0):
+            response = self.client.post(endpoint, {"fields": {"financial_year": self.financial_year.pk}},
+                                        content_type="application/json")
+            self.assertEqual(response.json(), {"message": f"{count} contribution weeks generated."})
+        self.assertEqual(ContributionWeek.objects.get(church=self.church, week_number=1).sunday_date, expected)
+
+    def test_activate_and_close_are_scoped_and_csrf_protected(self):
+        older, newer = list(ContributionWeek.objects.order_by("week_number")[:2])
+        older.is_active = True
+        older.save()
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.user)
+        endpoint = reverse("web-api-v1:finance_week_action", args=[newer.pk])
+        self.assertEqual(client.post(endpoint, {"action": "activate"}, content_type="application/json").status_code, 403)
+        client.get(reverse("web_contribution_weeks"))
+        headers = {"X-CSRFToken": client.cookies["csrftoken"].value}
+        for action, active in (("activate", True), ("close", False)):
+            response = client.post(endpoint, {"action": action}, content_type="application/json", headers=headers)
+            self.assertEqual(response.status_code, 200, response.content)
+            newer.refresh_from_db()
+            self.assertEqual((newer.is_active, newer.is_closed), (active, not active))
+        older.refresh_from_db()
+        self.assertFalse(older.is_active)
 
 
 class ContributionWeekDropdownOrderingTests(TestCase):

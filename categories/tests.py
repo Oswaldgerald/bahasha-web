@@ -46,15 +46,15 @@ class ContributionCategoryWebTests(TestCase):
         self.client.force_login(self.admin)
 
     def test_category_list_is_scoped_to_administrators_church(self):
-        response = self.client.get(reverse("web_categories"))
+        response = self.client.get(reverse("web-api-v1:finance_directory", args=["categories"]))
 
         self.assertContains(response, self.category.name)
         self.assertNotContains(response, self.other_category.name)
 
     def test_category_can_configure_mobile_card_and_payment_rules(self):
         response = self.client.post(
-            reverse("web_category_create"),
-            {
+            reverse("web-api-v1:finance_create", args=["categories"]),
+            {"fields": {
                 "church": self.church.id,
                 "name": "Mavuno",
                 "name_sw": "Mavuno",
@@ -72,10 +72,11 @@ class ContributionCategoryWebTests(TestCase):
                 "allows_member_payment": "on",
                 "allows_catch_up": "on",
                 "is_active": "on",
-            },
+            }},
+            content_type="application/json",
         )
 
-        self.assertRedirects(response, reverse("web_categories"))
+        self.assertEqual(response.status_code, 201, response.content)
         category = ContributionCategory.objects.get(church=self.church, key="mavuno")
         self.assertEqual(category.icon_key, "tractor")
         self.assertEqual(category.theme_color, "#27A69A")

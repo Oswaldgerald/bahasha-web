@@ -50,6 +50,14 @@ class FinancialYearForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         scope_church_field(self, request_user)
 
+    def clean(self):
+        """Require an ordered date range."""
+        data = super().clean()
+        start, end = data.get("start_date"), data.get("end_date")
+        if start and end and end < start:
+            self.add_error("end_date", "End date must be on or after the start date.")
+        return data
+
     class Meta:
         model = FinancialYear
         fields = [
@@ -75,6 +83,20 @@ class ContributionWeekForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         scope_church_field(self, request_user)
         scope_related_field(self, "financial_year", request_user)
+
+    def clean(self):
+        """Keep a week within its church and financial year with a valid state."""
+        data = super().clean()
+        church, year, sunday = data.get("church"), data.get("financial_year"), data.get("sunday_date")
+        if church and year and year.church_id != church.pk:
+            self.add_error("financial_year", "Financial year must belong to the selected church.")
+        if sunday and (sunday.weekday() != 6 or year and not year.start_date <= sunday <= year.end_date):
+            self.add_error("sunday_date", "Select a Sunday within the financial year.")
+        if not data.get("week_number") and not self.has_error("week_number"):
+            self.add_error("week_number", "Week number must be greater than zero.")
+        if data.get("is_active") and data.get("is_closed"):
+            self.add_error("is_closed", "An active week must be open.")
+        return data
 
     class Meta:
         model = ContributionWeek
@@ -117,6 +139,8 @@ class GenerateWeeksForm(forms.Form):
                 "financial_year",
                 "Financial year must belong to the selected church.",
             )
+        if financial_year and not 0 <= (financial_year.end_date - financial_year.start_date).days <= 366:
+            self.add_error("financial_year", "Week generation requires a valid date range of at most 367 days.")
         return cleaned_data
 
 

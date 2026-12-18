@@ -9,6 +9,7 @@ from ninja.security import django_auth
 from dashboard.services import dashboard_data
 from churches.web_api import router as configuration_router
 from users.web_api import router as accounts_router
+from web.finance_api import router as finance_router
 from members.web_editor import router as members_router
 from web.context_processors import current_workspace, staff_capabilities
 from web.navigation import staff_navigation
@@ -127,6 +128,7 @@ web_api = NinjaAPI(
 web_api.add_router("/members", members_router)
 web_api.add_router("/configuration", configuration_router)
 web_api.add_router("/accounts", accounts_router)
+web_api.add_router("/finance-setup", finance_router)
 
 
 def require_staff(request):

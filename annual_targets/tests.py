@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal
 
 from django.test import TestCase
+from django.urls import reverse
 
 from annual_targets.models import MemberAnnualTarget
 from categories.models import ContributionCategory
@@ -91,3 +92,34 @@ class MemberAnnualTargetTests(TestCase):
         form = self.pledge_form(weekly_amount="", target_amount="10000")
         self.assertTrue(form.is_valid(), form.errors)
         self.assertEqual(form.save().target_amount, Decimal("10000.00"))
+
+    def test_finance_api_prefills_members_and_saves_exact_weekly_pledges(self):
+        admin = User.objects.create_user(username="pledge-admin", full_name="Pledge Admin",
+                                         phone_number="255700000034", role="FINANCE_OFFICER", church=self.church)
+        self.client.force_login(admin)
+        form_url = reverse("web-api-v1:finance_create_form", args=["annual-targets"])
+        options = self.client.get(form_url, {"member": self.member.pk}).json()
+        self.assertEqual(options["fields"]["member"]["value"], str(self.member.pk))
+        sundays = options["sundays"][str(self.financial_year.pk)]
+        self.assertEqual(sundays, 52)
+        post_url = reverse("web-api-v1:finance_create", args=["annual-targets"])
+        fields = {"member": self.member.pk, "financial_year": self.financial_year.pk,
+                  "category": self.category.pk, "weekly_amount": "1000.25", "contributed_amount": "10.00"}
+        invalid = self.client.post(post_url, {"fields": fields}, content_type="application/json")
+        self.assertEqual(invalid.status_code, 422)
+        self.assertIn("confirm_weekly_amount", invalid.json()["errors"])
+        saved = self.client.post(post_url, {"fields": fields | {"confirm_weekly_amount": True}}, content_type="application/json")
+        self.assertEqual(saved.status_code, 201, saved.content)
+        row = self.client.get(post_url, {"q": self.member.bahasha_number}).json()["items"][0]
+        self.assertEqual(row["details"]["target"], "52013.00")
+        self.assertEqual(row["details"]["remaining"], "52003.00")
+
+    def test_finance_api_separates_category_and_finance_permissions(self):
+        endpoint = reverse("web-api-v1:finance_directory", args=["annual-targets"])
+        self.assertEqual(self.client.get(endpoint).status_code, 401)
+        self.client.force_login(self.member.user)
+        self.assertEqual(self.client.get(endpoint).status_code, 403)
+        self.member.user.role = "FINANCE_OFFICER"
+        self.member.user.save(update_fields=["role"])
+        self.assertEqual(self.client.get(endpoint).status_code, 200)
+        self.assertEqual(self.client.get(reverse("web-api-v1:finance_directory", args=["categories"])).status_code, 403)

@@ -138,9 +138,12 @@ When dependencies change, rebuild the image with `make up` or `make dev`.
 
 ## Frontend Structure
 
-The public registration wizard is the first React screen. Its source lives in
-`frontend/src/registration.jsx`. React owns the step navigation and conditional
-fields; Django still renders the inputs, validates the POST, and handles approvals.
+The React migration starts with public authentication. The sign-in form is
+rendered by `frontend/src/login.jsx` with a server-rendered fallback.
+`frontend/src/registration.jsx` owns registration step navigation and conditional
+fields. Django still renders the registration inputs, validates both forms,
+handles sessions, and enforces member approval. Staff pages still use Django
+templates and will migrate separately from the Flutter API.
 Docker builds the bundle automatically, including for `make test` and `make up`.
 After editing React source, rebuild the Compose web image with `make dev` or
 `make up`. For Django outside Docker, run `npm --prefix frontend ci` and

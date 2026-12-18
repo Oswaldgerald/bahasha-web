@@ -107,12 +107,23 @@
     position: relative;
 }
 
-.auth-input-wrap > svg {
+.auth-input-wrap > svg,
+.auth-input-wrap > .react-auth-icon {
     color: var(--color-text-subtle);
     height: 20px;
     left: 17px;
     pointer-events: none;
     position: absolute;
+    width: 20px;
+}
+
+.react-auth-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+}
+
+.auth-input-wrap > .react-auth-icon svg {
+    height: 20px;
     width: 20px;
 }
 

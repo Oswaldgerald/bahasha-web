@@ -4,6 +4,7 @@ from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm, PasswordResetForm
 from django.db import models
+from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404, redirect
 from django.shortcuts import render
 from django.urls import reverse
@@ -64,6 +65,13 @@ def login_view(request):
             "next": next_url,
             "username": request.POST.get("username", ""),
             "password_reset_url": reverse("password_reset"),
+            "login_data": {
+                "username": request.POST.get("username", ""),
+                "nextUrl": next_url,
+                "csrfToken": get_token(request),
+                "rememberMe": bool(request.POST.get("remember_me")),
+                "resetUrl": reverse("password_reset"),
+            },
         },
     )
 

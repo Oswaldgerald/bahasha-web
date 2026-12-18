@@ -19,7 +19,8 @@ function StepItem({ step, index, current, busy, onSelect }) {
         <button type="button" className="reg-step reg-ripple" data-status={status} disabled={busy || index > current}
             aria-current={status === "current" ? "step" : undefined} onClick={() => onSelect(index)}>
             <StepMarker status={status} index={index} />
-            <span className="reg-step-text">{step.title}<small lang="sw">{step.sw}</small></span>
+            <span className="reg-step-text"><span lang={step.titleLang}>{step.title}</span>
+                {step.sw && <small lang="sw">{step.sw}</small>}</span>
         </button>
     </li>;
 }
@@ -60,7 +61,7 @@ export function ProgressHeader({ current }) {
 
 export function StepIntro({ step, optional }) {
     return <>
-        <legend tabIndex={-1} className="reg-title">{step.title}</legend>
+        <legend tabIndex={-1} className="reg-title" lang={step.titleLang}>{step.title}</legend>
         <p className="reg-intro">{step.intro} <span lang="sw">{step.introSw}</span></p>
         {optional && <p className="reg-banner"><Info aria-hidden="true" />
             <span>Everything on this step is optional. <span lang="sw">Sehemu zote hapa ni hiari.</span></span></p>}

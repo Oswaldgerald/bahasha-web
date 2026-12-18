@@ -5,7 +5,7 @@ const field = (name, label, sw, extra = {}) => ({ name, label, sw, type: "text",
 
 export const STEPS = [
     {
-        title: "Personal details", sw: "Taarifa binafsi",
+        title: "Taarifa Binafsi", titleLang: "sw",
         intro: "Tell us who you are.", introSw: "Tuambie wewe ni nani.",
         fields: [
             field("full_name", "Full name", "Jina kamili", { placeholder: "e.g. Neema John Mushi", wide: true }),

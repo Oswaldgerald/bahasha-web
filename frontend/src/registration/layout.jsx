@@ -1,5 +1,6 @@
 import React from "react";
-import { ArrowLeft, ArrowRight, Check, Info, LoaderCircle, Send, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Info, Send, ShieldCheck } from "lucide-react";
+import { CrossLoader } from "../crossLoader";
 import { EDUCATION_STEP, STEPS } from "./steps";
 
 const PERCENT = 100;
@@ -88,10 +89,9 @@ function BackButton({ current, busy, loginUrl, onBack }) {
 }
 
 function SubmitButton({ busy }) {
-    const Icon = busy ? LoaderCircle : Send;
     return <button type="submit" className="reg-btn reg-btn-filled reg-ripple" disabled={busy} data-busy={busy}>
         <span>{busy ? "Submitting…" : "Submit registration"}<span lang="sw" className="reg-btn-sw"> · Tuma ombi</span></span>
-        <Icon aria-hidden="true" />
+        {busy ? <CrossLoader /> : <Send aria-hidden="true" />}
     </button>;
 }
 

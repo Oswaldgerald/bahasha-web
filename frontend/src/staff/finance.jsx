@@ -3,6 +3,7 @@ import {createRoot} from "react-dom/client";
 import {BadgeDollarSign, Building2, CalendarPlus, ChevronLeft, ChevronRight, CircleCheck, Gift,
     HandHeart, HeartHandshake, Landmark, ListFilter, LockKeyhole, Plus, Save, Scale, SquarePen,
     Tractor, UsersRound} from "lucide-react";
+import {BusyIcon} from "../crossLoader";
 import {StaffShell} from "./shell";
 import {DateField} from "../dateField";
 import {clearChoiceError, focusInvalidChoice} from "./choiceValidation";
@@ -39,10 +40,11 @@ const labels = {
     financial_year: ["Financial year", "Mwaka wa fedha"], week_number: ["Week number", "Namba ya wiki"],
     sunday_date: ["Sunday date", "Tarehe ya Jumapili"], is_closed: ["Closed", "Imefungwa"],
     member: ["Member", "Msharika"], category: ["Contribution category", "Aina ya sadaka"],
-    target_amount: ["Annual pledge (TZS)", "Ahadi ya mwaka"], contributed_amount: ["Opening contribution (TZS)", "Kiasi kilichochangwa"],
+    target_amount: ["Annual pledge (TZS)", "Ahadi ya mwaka"], opening_amount: ["Opening contribution (TZS)", "Kiasi cha awali"],
     weekly_amount: ["Weekly pledge (TZS)", "Kiasi cha kila Jumapili"], confirm_weekly_amount: ["Confirm annual pledge", "Thibitisha ahadi ya mwaka"],
 };
-const moneyFields = new Set(["suggested_amount", "minimum_amount", "maximum_amount", "target_amount", "weekly_amount", "contributed_amount"]);
+const moneyFields = new Set(["suggested_amount", "minimum_amount", "maximum_amount", "target_amount", "weekly_amount", "opening_amount"]);
+const hints = {opening_amount: "Only money received before it was recorded in Bahasha. Posted contributions are added automatically."};
 const relationships = ["financial_year", "member", "category"];
 const categoryIcons = {"hand-heart": HandHeart, landmark: Landmark, scale: Scale, "users-round": UsersRound,
     tractor: Tractor, gift: Gift, "heart-handshake": HeartHandshake, "badge-dollar-sign": BadgeDollarSign, "building-2": Building2};
@@ -170,7 +172,9 @@ function FinanceField({name, field, value, errors, update}) {
     const id = "finance-" + name;
     const [label, sw] = labels[name];
     const caption = <>{label} <small className="field-translation" lang="sw">{sw}</small></>;
-    const props = {id, name, required: field.required, "aria-invalid": Boolean(errors), "aria-describedby": errors ? id + "-errors" : undefined};
+    const hint = hints[name];
+    const describedBy = [hint && id + "-hint", errors && id + "-errors"].filter(Boolean).join(" ");
+    const props = {id, name, required: field.required, "aria-invalid": Boolean(errors), "aria-describedby": describedBy || undefined};
     return <div className={`form-field${field.kind === "textarea" ? " form-field-wide" : ""}${field.kind === "checkbox" ? " editor-check-field" : ""}`}>
         {field.kind === "checkbox" ? <label className="config-checkbox"><input {...props} type="checkbox" checked={value}
             onChange={event => update(event.target.checked)} /> {caption}</label> : <>
@@ -184,6 +188,7 @@ function FinanceField({name, field, value, errors, update}) {
                     step={moneyFields.has(name) ? "0.01" : undefined} min={moneyFields.has(name) ? 0 : undefined}
                     maxLength={field.max_length ?? undefined} onChange={event => update(event.target.value)} />}
         </>}
+        {hint && <small id={id + "-hint"}>{hint}</small>}
         <ErrorList messages={errors} id={id + "-errors"} />
     </div>;
 }
@@ -281,7 +286,7 @@ function Editor({data}) {
         <div className="form-actions config-editor-actions">
             <a className="btn-secondary" href={config.cancel_url}>{generating && result ? "Back to Weeks" : "Cancel · Ghairi"}</a>
             <button className="btn-primary" type="submit" disabled={busy || loading || Boolean(optionsError)}>
-                {generating ? <CalendarPlus aria-hidden="true" /> : <Save aria-hidden="true" />}
+                <BusyIcon busy={busy} icon={generating ? CalendarPlus : Save} />
                 {busy ? "Saving…" : generating ? "Generate Weeks" : "Save Changes"}
             </button>
         </div>

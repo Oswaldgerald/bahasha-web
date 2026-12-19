@@ -1,6 +1,7 @@
 import React, {useState} from "react";
 import {createRoot} from "react-dom/client";
 import {ArrowLeft, BadgeCheck, Church, CircleAlert, Eye, EyeOff, KeyRound, Mail} from "lucide-react";
+import {BusyIcon} from "./crossLoader";
 
 const root = document.getElementById("public-auth-root");
 const {submit, login, request} = root.dataset;
@@ -86,7 +87,7 @@ function PublicAuth() {
                 {!!errors.__all__?.length && <p className="auth-alert auth-alert-error" role="alert">{errors.__all__.join(" ")}</p>}
                 {fields.map(([name, label, type]) => <RecoveryField key={name} name={name} label={label} type={type} errors={errors[name]} />)}
                 <button className="btn-primary" disabled={busy} type="submit">
-                    {mode === "request" ? <Mail aria-hidden="true" /> : <KeyRound aria-hidden="true" />}
+                    <BusyIcon busy={busy} icon={mode === "request" ? Mail : KeyRound} />
                     {busy ? "Submitting…" : mode === "request" ? "Send reset link" : "Set password"}
                 </button>
             </form>}

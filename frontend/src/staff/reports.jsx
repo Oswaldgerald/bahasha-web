@@ -54,7 +54,7 @@ function Statement({data}) {
         <section className="card report-profile-card" aria-label="Member details">
             <div className="report-profile-heading"><span aria-hidden="true">{member.name.slice(0, 1).toUpperCase()}</span>
                 <div><h2>{member.name}</h2><p>Bahasha {member.bahasha_number}</p></div>
-                <strong className="report-profile-total">{tzs(data.total)}<small>Total contributed</small></strong>
+                <strong className="report-profile-total">{tzs(data.total)}<small>Total contributed{Number(data.opening) > 0 && `, including ${tzs(data.opening)} opening`}</small></strong>
             </div>
             <dl className="report-detail-grid"><div><dt>Phone</dt><dd>{member.phone}</dd></div>
                 <div><dt>Church</dt><dd>{member.church}</dd></div><div><dt>Jumuiya</dt><dd>{member.jumuiya || "Not assigned"}</dd></div></dl>

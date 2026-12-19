@@ -64,7 +64,7 @@ class MemberAnnualTargetTests(TestCase):
             "church": self.church.pk,
             "financial_year": self.financial_year.pk,
             "category": self.category.pk,
-            "contributed_amount": "0",
+            "opening_amount": "0",
             "weekly_amount": "1000",
             "confirm_weekly_amount": "on",
         }
@@ -104,7 +104,7 @@ class MemberAnnualTargetTests(TestCase):
         self.assertEqual(sundays, 52)
         post_url = reverse("web-api-v1:finance_create", args=["annual-targets"])
         fields = {"member": self.member.pk, "financial_year": self.financial_year.pk,
-                  "category": self.category.pk, "weekly_amount": "1000.25", "contributed_amount": "10.00"}
+                  "category": self.category.pk, "weekly_amount": "1000.25", "opening_amount": "10.00"}
         invalid = self.client.post(post_url, {"fields": fields}, content_type="application/json")
         self.assertEqual(invalid.status_code, 422)
         self.assertIn("confirm_weekly_amount", invalid.json()["errors"])

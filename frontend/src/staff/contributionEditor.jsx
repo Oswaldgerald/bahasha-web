@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from "react";
 import {FileCheck, FileSpreadsheet, FolderOpen, Save, ScanLine, X} from "lucide-react";
+import {BusyIcon} from "../crossLoader";
 import {csrfToken, memberRequest} from "./memberTransfer";
 import {DateField} from "../dateField";
 
@@ -159,7 +160,7 @@ export function ContributionEditor({data, url, submit, mode}) {
                 <div className="form-actions contribution-upload-actions">
                     <a className="btn-secondary" href={config.cancel_url}>Cancel · Ghairi</a>
                     <button className="btn-primary" type="submit" disabled={busy || loading || Boolean(optionsError) || upload && !file}>
-                        {upload ? <ScanLine aria-hidden="true" /> : <Save aria-hidden="true" />}
+                        <BusyIcon busy={busy} icon={upload ? ScanLine : Save} />
                         {busy ? "Saving…" : upload ? "Validate contributions" : "Save contribution"}
                     </button>
                 </div>

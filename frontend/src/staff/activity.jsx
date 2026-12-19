@@ -1,5 +1,6 @@
 import React, {useRef, useState} from "react";
 import {ListFilter, Send} from "lucide-react";
+import {BusyIcon} from "../crossLoader";
 import {FieldSelect, filters, stamp, Table} from "./reportUI";
 import {csrfToken, memberRequest} from "./memberTransfer";
 
@@ -86,7 +87,7 @@ export function Compose({data, submitUrl}) {
         </section>
         <div className="form-actions config-editor-actions">
             <a className="btn-secondary" href={data.cancel_url}>Cancel · Ghairi</a>
-            <button type="submit" className="btn-primary" disabled={busy}><Send aria-hidden="true" /> {busy ? "Publishing…" : "Send Notification"}</button>
+            <button type="submit" className="btn-primary" disabled={busy}><BusyIcon busy={busy} icon={Send} /> {busy ? "Publishing…" : "Send Notification"}</button>
         </div>
     </form>;
 }

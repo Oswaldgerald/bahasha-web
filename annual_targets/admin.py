@@ -1,6 +1,7 @@
 from django.contrib import admin
 
 from config.admin_mixins import RowDeleteActionMixin
+from contributions.services import refresh_target
 
 from .models import MemberAnnualTarget
 
@@ -15,6 +16,7 @@ class MemberAnnualTargetAdmin(RowDeleteActionMixin, admin.ModelAdmin):
         "financial_year",
         "category",
         "target_amount",
+        "opening_amount",
         "contributed_amount",
         "remaining_amount",
         "completion_percentage",
@@ -34,8 +36,14 @@ class MemberAnnualTargetAdmin(RowDeleteActionMixin, admin.ModelAdmin):
     )
 
     readonly_fields = (
+        "contributed_amount",
         "remaining_amount",
         "completion_percentage",
         "created_at",
         "updated_at",
     )
+
+    def save_model(self, request, obj, form, change):
+        """Save the target with its total derived from opening and posted amounts."""
+
+        refresh_target(obj)

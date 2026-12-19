@@ -32,8 +32,28 @@ def contribution_target_key(contribution):
     )
 
 
+def posted_total(target):
+    """Sum the posted contributions that count towards one annual target."""
+
+    return Contribution.objects.filter(
+        member_id=target.member_id,
+        church_id=target.church_id,
+        financial_year_id=target.financial_year_id,
+        category_id=target.category_id,
+        status="POSTED",
+    ).aggregate(total=Sum("amount", default=Decimal("0.00")))["total"]
+
+
+def refresh_target(target):
+    """Save a target whose total is its opening balance plus posted contributions."""
+
+    target.contributed_amount = target.opening_amount + posted_total(target)
+    target.save()
+    return target
+
+
 def recalculate_target(key):
-    """Recalculate one locked target from posted contributions only."""
+    """Lock and refresh the annual target affected by a contribution, if any."""
 
     member_id, church_id, financial_year_id, category_id = key
     target = MemberAnnualTarget.objects.select_for_update().filter(
@@ -43,19 +63,8 @@ def recalculate_target(key):
         category_id=category_id,
     ).first()
 
-    if not target:
-        return
-
-    total = Contribution.objects.filter(
-        member_id=member_id,
-        church_id=church_id,
-        financial_year_id=financial_year_id,
-        category_id=category_id,
-        status="POSTED",
-    ).aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
-
-    target.contributed_amount = total
-    target.save()
+    if target:
+        refresh_target(target)
 
 
 @transaction.atomic

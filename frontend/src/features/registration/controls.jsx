@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Camera, Eye, EyeOff } from "lucide-react";
-import { DateField } from "../dateField";
+import { DateField } from "../../shared/ui/dateField";
 
 const SEARCH_THRESHOLD = 5;
 const IMAGE_TYPES = "image/jpeg,image/png,image/webp";

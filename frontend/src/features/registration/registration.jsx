@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { STEPS } from "./registration/steps";
-import { Sidebar } from "./registration/layout";
-import { RegistrationForm } from "./registration/form";
-import { NETWORK_ERROR, PASSWORD_MISMATCH, passwordsDiffer, sendRegistration, validateStep } from "./registration/submission";
-import { useRipple } from "./registration/ripple";
+import { STEPS } from "./steps";
+import { Sidebar } from "./layout";
+import { RegistrationForm } from "./form";
+import { NETWORK_ERROR, PASSWORD_MISMATCH, passwordsDiffer, sendRegistration, validateStep } from "./submission";
+import { useRipple } from "./ripple";
 
 const LAST_STEP = STEPS.length - 1;
 const DATE_FOR = { is_baptized: "baptism_date", is_confirmed: "confirmation_date" };

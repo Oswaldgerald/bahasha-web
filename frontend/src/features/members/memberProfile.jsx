@@ -1,6 +1,6 @@
 import React, {useState} from "react";
 import {ArrowLeft, Check, Plus, Printer, SquarePen, X} from "lucide-react";
-import {csrfToken, memberRequest} from "./memberTransfer";
+import {csrfToken, staffRequest} from "../../shared/api/staffRequest";
 
 const money = new Intl.NumberFormat("en-TZ", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const dates = new Intl.DateTimeFormat("en-TZ", {dateStyle: "medium", timeZone: "Africa/Dar_es_Salaam"});
@@ -46,7 +46,7 @@ export function MemberProfile({member, refresh}) {
         setBusy(true);
         setMessage(null);
         try {
-            const result = await memberRequest(member.review_url, {
+            const result = await staffRequest(member.review_url, {
                 method: "POST", headers: {"X-CSRFToken": csrfToken(), "Content-Type": "application/json"},
                 body: JSON.stringify({decision}),
             });

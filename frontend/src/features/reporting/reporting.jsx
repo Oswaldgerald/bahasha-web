@@ -1,9 +1,9 @@
 import React, {useEffect, useState} from "react";
 import {createRoot} from "react-dom/client";
 import {Activity, Compose} from "./activity";
-import {memberRequest} from "./memberTransfer";
+import {staffRequest} from "../../shared/api/staffRequest";
 import {Report} from "./reports";
-import {StaffShell} from "./shell";
+import {StaffShell} from "../../layouts/shell";
 
 const root = document.getElementById("staff-root");
 const {mode, pageTitle, sessionUrl, url, submitUrl} = root.dataset;
@@ -21,7 +21,7 @@ function Reporting() {
     useEffect(() => {
         const controller = new AbortController();
         const options = {signal: controller.signal};
-        Promise.all([memberRequest(sessionUrl, options), memberRequest(url + (submitUrl ? "" : window.location.search), options)])
+        Promise.all([staffRequest(sessionUrl, options), staffRequest(url + (submitUrl ? "" : window.location.search), options)])
             .then(([session, data]) => {if (!controller.signal.aborted) setState({session, data});})
             .catch(failure => {if (!controller.signal.aborted) setError(failure.message);});
         return () => controller.abort();

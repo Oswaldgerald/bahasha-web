@@ -5,7 +5,7 @@ import {
     ChartNoAxesCombined, Clock, FileSpreadsheet, HandCoins, Landmark, Plus,
     UserCheck, UsersRound,
 } from "lucide-react";
-import {StaffShell} from "./shell";
+import {StaffShell} from "../../layouts/shell";
 
 const page = {key: "dashboard", title: "Dashboard", icon: "layout-dashboard"};
 const root = document.getElementById("staff-root");

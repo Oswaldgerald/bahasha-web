@@ -1,7 +1,7 @@
 import React, {useState} from "react";
 import {createRoot} from "react-dom/client";
 import {ArrowLeft, BadgeCheck, Church, CircleAlert, Eye, EyeOff, KeyRound, Mail} from "lucide-react";
-import {BusyIcon} from "./crossLoader";
+import {BusyIcon} from "../../shared/ui/crossLoader";
 
 const root = document.getElementById("public-auth-root");
 const {submit, login, request} = root.dataset;

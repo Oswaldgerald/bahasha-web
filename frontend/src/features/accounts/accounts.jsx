@@ -2,8 +2,8 @@ import React, {useEffect, useState} from "react";
 import {createRoot} from "react-dom/client";
 import {ChevronLeft, ChevronRight, KeyRound, ListFilter, MailPlus, Plus, SquarePen, UserCheck, UserX} from "lucide-react";
 import {AccountEditor} from "./accountFields";
-import {csrfToken, memberRequest} from "./memberTransfer";
-import {StaffShell} from "./shell";
+import {csrfToken, staffRequest} from "../../shared/api/staffRequest";
+import {StaffShell} from "../../layouts/shell";
 
 const root = document.getElementById("staff-root");
 const {mode, pageTitle, sessionUrl, url, submitUrl} = root.dataset;
@@ -33,7 +33,7 @@ function Directory({data, refresh}) {
         setBusy(true);
         setNotice(null);
         try {
-            const result = await memberRequest(account.action_url, {method: "POST",
+            const result = await staffRequest(account.action_url, {method: "POST",
                 headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken()},
                 body: JSON.stringify({action})});
             setNotice({text: result.message});
@@ -104,7 +104,7 @@ function Accounts() {
     const [error, setError] = useState("");
     const [attempt, setAttempt] = useState(0);
     async function load(options) {
-        const [session, data] = await Promise.all([memberRequest(sessionUrl, options), memberRequest(dataUrl, options)]);
+        const [session, data] = await Promise.all([staffRequest(sessionUrl, options), staffRequest(dataUrl, options)]);
         if (!options?.signal?.aborted) setState({session, data});
     }
     useEffect(() => {

@@ -51,14 +51,6 @@
     border-color: var(--color-danger);
 }
 
-.auth-registration-input .date-field {
-    width: 100%;
-}
-
-.auth-registration-input .date-field-picker {
-    height: 52px;
-}
-
 .date-calendar {
     box-sizing: border-box;
     width: min(350px, calc(100% - 24px));

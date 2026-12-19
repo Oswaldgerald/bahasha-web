@@ -23,7 +23,7 @@ class Member(models.Model):
     ]
 
     MARITAL_STATUS_CHOICES = [
-        ("SINGLE", "Single"),
+        ("SINGLE", "Not Married"),
         ("MARRIED", "Married"),
         ("SEPARATED", "Separated"),
         ("DIVORCED", "Divorced"),

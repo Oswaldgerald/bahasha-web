@@ -86,6 +86,7 @@ class Statement(Schema):
     member: StatementMember | None
     targets: list[StatementTarget]
     contributions: list[StatementContribution]
+    opening: Decimal
     total: Decimal
 
 
@@ -179,13 +180,14 @@ def report_member_statement(request, member: str = ""):
     members = scope_queryset_to_church(Member.objects.select_related("user", "church", "jumuiya"), actor)
     chosen = selected_record(members, member)
     data = {"members": [{"id": row.pk, "label": str(row)} for row in members.order_by("user__full_name", "pk")],
-            "member": None, "targets": [], "contributions": [], "total": 0}
+            "member": None, "targets": [], "contributions": [], "opening": 0, "total": 0}
     if not chosen:
         return data
     targets = MemberAnnualTarget.objects.filter(member=chosen, church=chosen.church_id).select_related("category", "financial_year")
     contributions = Contribution.objects.filter(member=chosen, church=chosen.church_id, status="POSTED").select_related(
         "category", "financial_year", "contribution_week",
     ).order_by("-contribution_date", "-pk")
+    opening = targets.aggregate(total=Sum("opening_amount", default=0))["total"]
     data.update(
         member={"name": chosen.user.full_name, "bahasha_number": chosen.bahasha_number, "phone": chosen.user.phone_number,
                 "church": chosen.church.church_name, "jumuiya": chosen.jumuiya.name if chosen.jumuiya else None},
@@ -195,7 +197,8 @@ def report_member_statement(request, member: str = ""):
         contributions=[{"id": row.pk, "date": row.contribution_date, "year": row.financial_year.year,
                         "week": row.contribution_week.week_number, "category": row.category.name, "amount": row.amount,
                         "source": row.get_source_display()} for row in contributions],
-        total=contributions.aggregate(total=Sum("amount", default=0))["total"],
+        opening=opening,
+        total=opening + contributions.aggregate(total=Sum("amount", default=0))["total"],
     )
     return data
 

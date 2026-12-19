@@ -104,7 +104,7 @@ class RecentContribution(Schema):
 
 
 class Dashboard(Schema):
-    """Return workspace totals and dashboard activity with decimal amounts."""
+    """Return active-year totals plus workspace-wide counts and activity."""
 
     total_churches: int
     total_members: int
@@ -112,13 +112,15 @@ class Dashboard(Schema):
     pending_members: int
     total_contributions: int
     total_contributed: Decimal
+    total_opening: Decimal
     total_target: Decimal
     overall_completion: Decimal
     total_uploads: int
     pending_uploads: int
     failed_uploads: int
-    active_year: int | None
-    active_week: ActiveWeek | None
+    active_years: list[int]
+    active_weeks: list[ActiveWeek]
+    churches_without_year: int
     category_performance: list[CategoryPerformance]
     recent_uploads: list[RecentUpload]
     recent_contributions: list[RecentContribution]

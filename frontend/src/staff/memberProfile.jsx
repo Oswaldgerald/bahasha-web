@@ -71,7 +71,7 @@ export function MemberProfile({member, refresh}) {
         </header>
         {message && <div className={`flash-message ${message.error ? "error" : "success"}`} role={message.error ? "alert" : "status"}>{message.text}</div>}
         <section className="member-profile-stats" aria-label="Member contribution summary">
-            <div><span>Total Contributed</span><strong>{tzs(member.contributed)}</strong><small>{member.contribution_count} posted transactions</small></div>
+            <div><span>Total Contributed</span><strong>{tzs(member.contributed)}</strong><small>{member.contribution_count} posted transactions{Number(member.opening_total) > 0 && ` + ${tzs(member.opening_total)} opening`}</small></div>
             <div><span>Annual Targets</span><strong>{tzs(member.target_total)}</strong><small>{member.targets.length} pledges</small></div>
             <div><span>Remaining Target</span><strong>{tzs(member.target_remaining)}</strong></div>
         </section>

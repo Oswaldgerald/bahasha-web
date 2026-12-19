@@ -56,6 +56,22 @@ public HTTPS hostname. Confirm the expired-link and throttling responses. No
 live payment transaction should be possible. Review logs for unexpected 5xx,
 SMTP errors and limiter failures; avoid logging reset-link URLs or bodies.
 
+## Review opening balances before staff post
+
+Annual targets keep opening balances in `opening_amount`, separate from posted
+contributions. Older releases stored an opening only in the contributed total,
+and the next posting for that target overwrites it. On any database that held
+targets before this change, list the affected rows after migrating and before
+finance staff post or edit anything:
+
+```sh
+docker compose -f compose.yml -f compose.launch.yml exec web python manage.py audit_opening_balances
+```
+
+The command is read-only. Confirm each `unexplained` amount with the church
+before entering it as an opening contribution, so that money already posted is
+not counted twice.
+
 ## Backup and restore drill
 
 Before migrating or releasing, take both a PostgreSQL dump and a media backup.

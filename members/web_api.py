@@ -199,6 +199,7 @@ class MemberProfile(MemberRow):
     picture_url: str | None
     approved_at: datetime | None
     contributed: Decimal
+    opening_total: Decimal
     contribution_count: int
     target_total: Decimal
     target_remaining: Decimal
@@ -222,8 +223,10 @@ def member_profile(request, member_id: int):
     contributions = scope_queryset_to_church(
         Contribution.objects.filter(member=member, status="POSTED"), actor,
     ).select_related("category", "contribution_week")
-    sums = targets.aggregate(target=Sum("target_amount"), remaining=Sum("remaining_amount"))
-    totals = contributions.aggregate(amount=Sum("amount"), count=Count("pk"))
+    sums = targets.aggregate(
+        target=Sum("target_amount"), remaining=Sum("remaining_amount"), opening=Sum("opening_amount", default=0),
+    )
+    totals = contributions.aggregate(amount=Sum("amount", default=0), count=Count("pk"))
     profile = {name: getattr(member, name) for name in PROFILE_FIELDS}
     links = {
         "directory": reverse("web_members"),
@@ -239,7 +242,8 @@ def member_profile(request, member_id: int):
         "groups": [group.name + ("" if group.is_active else " (inactive)") for group in member.church_groups.all()],
         "roles": member.user.system_role_labels,
         "picture_url": reverse("web_member_profile_picture", args=[member.pk]) if member.user.profile_picture else None,
-        "approved_at": member.approved_at, "contributed": totals["amount"] or 0,
+        "approved_at": member.approved_at, "contributed": totals["amount"] + sums["opening"],
+        "opening_total": sums["opening"],
         "contribution_count": totals["count"], "target_total": sums["target"] or 0,
         "target_remaining": sums["remaining"] or 0, "links": links,
         "targets": [{

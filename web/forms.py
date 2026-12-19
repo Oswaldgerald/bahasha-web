@@ -8,6 +8,7 @@ from contribution_weeks.models import ContributionWeek
 from contribution_weeks.querysets import current_week_first
 from annual_targets.models import MemberAnnualTarget
 from contributions.models import Contribution
+from contributions.services import refresh_target
 from excel_uploads.models import ExcelUpload
 from notifications.models import Notification
 from users.models import User
@@ -158,7 +159,7 @@ class MemberAnnualTargetForm(forms.ModelForm):
             "financial_year",
             "category",
             "target_amount",
-            "contributed_amount",
+            "opening_amount",
         ]
 
     def __init__(self, *args, request_user=None, member_id=None, **kwargs):
@@ -179,6 +180,11 @@ class MemberAnnualTargetForm(forms.ModelForm):
                     self.initial["member"] = member.pk
                     if not self.fields["church"].disabled:
                         self.initial["church"] = member.church_id
+
+    def save(self, commit=True):
+        """Derive the contributed total from the opening balance and postings."""
+        target = super().save(commit=False)
+        return refresh_target(target) if commit else target
 
     def pledge_preview_periods(self):
         """Map each selectable financial year to its Sunday count."""

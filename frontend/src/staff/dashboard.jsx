@@ -2,8 +2,8 @@ import React, {useEffect, useState} from "react";
 import {createRoot} from "react-dom/client";
 import {
     ArrowRight, ArrowUpRight, CalendarCheck2, CalendarClock, CalendarRange,
-    ChartNoAxesCombined, Clock, Gauge, Goal, HandCoins, Landmark, Plus,
-    UserCheck, UsersRound, WalletCards,
+    ChartNoAxesCombined, Clock, FileSpreadsheet, HandCoins, Landmark, Plus,
+    UserCheck, UsersRound,
 } from "lucide-react";
 import {StaffShell} from "./shell";
 
@@ -21,44 +21,80 @@ function Progress({value}) {
     </div>;
 }
 
-function Metrics({data}) {
+function Metrics({data, session}) {
+    const approvals = session.navigation.flatMap(group => group.links)
+        .find(link => link.key === "web_member_approvals")?.href;
     const metrics = [
-        ["blue", Landmark, "Total Churches", "total_churches", "Registered congregations"],
-        ["violet", UsersRound, "Total Members", "total_members", "All member records"],
-        ["green", UserCheck, "Approved Members", "approved_members", "Ready for contributions"],
-        ["amber", Clock, "Pending Approvals", "pending_members", "Awaiting review"],
-        ["indigo", HandCoins, "Contributions", "total_contributions", "Posted transactions"],
-        ["emerald", WalletCards, "Total Collected", "total_contributed", "Posted contribution value", "money"],
-        ["cyan", Goal, "Annual Target", "total_target", "Combined member targets", "money"],
-        ["purple", Gauge, "Overall Completion", "overall_completion", "Target progress", "percent"],
+        [UsersRound, "Total members", "total_members"],
+        [UserCheck, "Approved members", "approved_members"],
+        [Clock, "Pending approvals", "pending_members", approvals],
+        [Landmark, "Total churches", "total_churches"],
     ];
-    return <section className="dashboard-grid" aria-label="System overview">
-        {metrics.map(([tone, Icon, label, field, context, kind]) => <article key={field} className={`metric-card metric-card-${tone}`}>
-            <div className="metric-card-heading"><span className="metric-icon"><Icon aria-hidden="true" /></span>
-                <span className="metric-label">{label}</span>
-            </div>
-            <strong className={`metric-value${kind === "money" ? " metric-money" : ""}`}>
-                {kind === "money" && <small>TZS </small>}{numbers.format(data[field])}{kind === "percent" && "%"}
-            </strong>
-            {kind === "percent" ? <div className="metric-progress"><Progress value={data[field]} /><span>{context}</span></div>
-                : <span className="metric-context">{context}</span>}
-        </article>)}
+    return <section className="overview-metrics" aria-label="Church and member totals">
+        {metrics.map(([Icon, label, field, href]) => {
+            const Tag = href ? "a" : "div";
+            return <Tag key={field} href={href} className="overview-metric"
+                data-attention={field === "pending_members" && data[field] > 0 ? "" : undefined}>
+                <span className="overview-metric-icon"><Icon aria-hidden="true" /></span>
+                <span className="overview-metric-copy"><span>{label}</span><strong>{numbers.format(data[field])}</strong></span>
+                {href && <ArrowUpRight className="overview-metric-link" aria-hidden="true" />}
+            </Tag>;
+        })}
+    </section>;
+}
+
+function yearLabel({active_years: years}) {
+    if (!years.length) return "No active financial year";
+    if (years.length === 1) return `Financial year ${years[0]}`;
+    return `Each church's active year (${years.join(", ")})`;
+}
+
+function weekLabel(weeks) {
+    if (!weeks.length) return "No active week";
+    if (weeks.length > 1) return "Varies by church";
+    return `Week ${weeks[0].week_number} · ${dates.format(new Date(weeks[0].sunday_date))}`;
+}
+
+function postedLabel({total_contributions: count, total_opening: opening}) {
+    const posted = `${numbers.format(count)} posted ${count === 1 ? "contribution" : "contributions"}`;
+    return Number(opening) > 0 ? `${posted}, plus TZS ${numbers.format(opening)} in opening balances` : posted;
+}
+
+function missingYearLabel(count) {
+    return `${numbers.format(count)} ${count === 1 ? "church has" : "churches have"} no active financial year and ${count === 1 ? "is" : "are"} not included.`;
+}
+
+function CollectionSummary({data}) {
+    const hasTarget = Number(data.total_target) > 0;
+    return <section className="overview-collections" aria-labelledby="overview-collections-title">
+        <h2 id="overview-collections-title"><HandCoins aria-hidden="true" /> Collection summary</h2>
+        <p>{yearLabel(data)}</p>
+        <div className="overview-collection-numbers">
+            <div><span>Total collected</span><strong><small>TZS</small> {numbers.format(data.total_contributed)}</strong></div>
+            <div><span>Annual target</span><strong><small>TZS</small> {numbers.format(data.total_target)}</strong></div>
+        </div>
+        <div className="overview-collection-progress">
+            <div><span>{hasTarget ? "Target completion" : "No annual target set"}</span>
+                {hasTarget && <strong>{numbers.format(data.overall_completion)}%</strong>}</div>
+            {hasTarget && <Progress value={data.overall_completion} />}
+        </div>
+        <p>{postedLabel(data)}</p>
+        {data.churches_without_year > 0 && <p>{missingYearLabel(data.churches_without_year)}</p>}
     </section>;
 }
 
 function ActivePeriod({data, session}) {
-    const week = data.active_week;
-    return <section className="card dashboard-period" aria-labelledby="active-period-title">
+    return <section className="overview-period" aria-labelledby="active-period-title">
         <div className="period-heading">
             <span className="period-heading-icon"><CalendarClock aria-hidden="true" /></span>
-            <div><h2 id="active-period-title">Active Period</h2><p>Current contribution reporting window</p></div>
+            <h2 id="active-period-title">Active period</h2>
         </div>
         <div className="period-details">
             <div className="period-item"><CalendarRange aria-hidden="true" />
-                <span><small>Financial Year</small><strong>{data.active_year ?? "Not configured"}</strong></span>
+                <span><small>Financial Year</small><strong>{data.active_years.join(", ") || "Not configured"}</strong></span>
             </div>
             <div className="period-item"><CalendarCheck2 aria-hidden="true" />
-                <span><small>Active Week</small><strong>{week ? `Week ${week.week_number} · ${dates.format(new Date(week.sunday_date))}` : "No active week"}</strong></span>
+                <span><small>Active Week</small><strong>{weekLabel(data.active_weeks)}</strong></span>
             </div>
         </div>
         {session.capabilities.finance_management && <a href={session.urls.weeks} className="period-link">
@@ -67,29 +103,30 @@ function ActivePeriod({data, session}) {
     </section>;
 }
 
-function CategoryPerformance({items, session}) {
+function CategoryPerformance({data, session}) {
+    const items = data.category_performance;
     return <section className="card table-card dashboard-performance" aria-labelledby="category-performance-title">
         <div className="performance-heading">
-            <div><h2 id="category-performance-title">Category Performance</h2><p>Target achievement by contribution category</p></div>
+            <div><h2 id="category-performance-title">Category performance</h2><p>Collected against annual targets · {yearLabel(data)}</p></div>
             {session.capabilities.finance_management && <a href={session.urls.targets} className="section-link">
                 View annual targets <ArrowUpRight aria-hidden="true" />
             </a>}
         </div>
         <div className="dashboard-table-wrap" role="region" aria-labelledby="category-performance-title" tabIndex={0}>
-            <table className={`data-table dashboard-table${items.length ? "" : " is-empty"}`}>
+            <table className={`data-table dashboard-table${items.length ? " responsive-table" : " is-empty"}`}>
                 <thead><tr><th scope="col">Category</th><th scope="col" className="numeric-column">Target (TZS)</th>
                     <th scope="col" className="numeric-column">Collected (TZS)</th>
                     <th scope="col" className="numeric-column">Remaining (TZS)</th><th scope="col">Completion</th></tr></thead>
                 <tbody>{items.length ? items.map(item => <tr key={item.category}>
-                    <td><strong>{item.category}</strong></td>
-                    <td className="numeric-column">{numbers.format(item.total_target)}</td>
-                    <td className="numeric-column collected-value">{numbers.format(item.total_contributed)}</td>
-                    <td className="numeric-column">{numbers.format(item.total_remaining)}</td>
-                    <td className="completion-cell"><div className="completion-label">
+                    <td data-label="Category"><strong>{item.category}</strong></td>
+                    <td data-label="Target (TZS)" className="numeric-column">{numbers.format(item.total_target)}</td>
+                    <td data-label="Collected (TZS)" className="numeric-column collected-value">{numbers.format(item.total_contributed)}</td>
+                    <td data-label="Remaining (TZS)" className="numeric-column">{numbers.format(item.total_remaining)}</td>
+                    <td data-label="Completion" className="completion-cell"><div><div className="completion-label">
                         <strong>{numbers.format(item.completion_percentage)}%</strong><span>complete</span>
-                    </div><Progress value={item.completion_percentage} /></td>
+                    </div><Progress value={item.completion_percentage} /></div></td>
                 </tr>) : <tr><td colSpan={5} className="empty-state dashboard-empty-state">
-                    <strong>No category performance yet</strong>
+                    <ChartNoAxesCombined aria-hidden="true" /><strong>No annual targets yet</strong>
                 </td></tr>}</tbody>
             </table>
         </div>
@@ -99,7 +136,7 @@ function CategoryPerformance({items, session}) {
 function RecentActivity({data, session}) {
     return <div className="staff-activity">
         <section className="card" aria-labelledby="staff-recent-contributions">
-            <div className="staff-activity-heading"><h2 id="staff-recent-contributions">Recent Contributions</h2></div>
+            <div className="staff-activity-heading"><h2 id="staff-recent-contributions"><HandCoins aria-hidden="true" /> Recent contributions</h2><small>All years</small></div>
             {data.recent_contributions.length ? <ul className="staff-activity-list">
                 {data.recent_contributions.map((row, index) => <li key={index}><div>
                     <strong>{row.category}</strong><time dateTime={row.contribution_date}>{dates.format(new Date(row.contribution_date))}</time>
@@ -107,13 +144,13 @@ function RecentActivity({data, session}) {
             </ul> : <p className="staff-activity-empty">No posted contributions yet.</p>}
         </section>
         {session.capabilities.finance_management && <section className="card" aria-labelledby="staff-recent-uploads">
-            <div className="staff-activity-heading"><h2 id="staff-recent-uploads">Recent Uploads</h2>
+            <div className="staff-activity-heading"><h2 id="staff-recent-uploads"><FileSpreadsheet aria-hidden="true" /> Recent uploads</h2>
                 <a className="section-link" href={session.urls.uploads}>Upload history <ArrowUpRight aria-hidden="true" /></a>
             </div>
             {data.recent_uploads.length ? <ul className="staff-activity-list">
                 {data.recent_uploads.map((row, index) => <li key={index}><div>
                     <strong>{row.file_name}</strong><time dateTime={row.uploaded_at}>{dates.format(new Date(row.uploaded_at))}</time>
-                </div><span>{row.status}</span></li>)}
+                </div><span className="overview-upload-status">{row.status}</span></li>)}
             </ul> : <p className="staff-activity-empty">No contribution uploads yet.</p>}
         </section>}
     </div>;
@@ -161,8 +198,10 @@ function Dashboard() {
         : <div className="staff-bootstrap" role="status">Loading dashboard&hellip;</div>;
     if (!session) return <main>{pending}</main>;
     return <StaffShell session={session} page={page}>
-        {data ? <>
-            <div className="dashboard-toolbar"><div className="dashboard-actions">
+        {data ? <div className="dashboard-overview">
+            <div className="overview-toolbar">
+                <div><h1>Workspace overview</h1><p>{session.workspace?.name ?? (session.capabilities.system_admin ? "All churches" : "Church workspace")}</p></div>
+                <div className="dashboard-actions">
                 {session.capabilities.reports && <a href={session.urls.report} className="btn-secondary">
                     <ChartNoAxesCombined aria-hidden="true" /> View Report
                 </a>}
@@ -170,11 +209,14 @@ function Dashboard() {
                     <Plus aria-hidden="true" /> Record Contribution
                 </a>}
             </div></div>
-            <Metrics data={data} />
-            <ActivePeriod data={data} session={session} />
-            <CategoryPerformance items={data.category_performance} session={session} />
+            <div className="overview-summary">
+                <CollectionSummary data={data} />
+                <ActivePeriod data={data} session={session} />
+            </div>
+            <Metrics data={data} session={session} />
+            <CategoryPerformance data={data} session={session} />
             <RecentActivity data={data} session={session} />
-        </> : pending}
+        </div> : pending}
     </StaffShell>;
 }
 

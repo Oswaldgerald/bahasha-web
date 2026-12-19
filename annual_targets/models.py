@@ -1,6 +1,7 @@
 import uuid
 
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from django.db import models
 from members.models import Member
 from churches.models import Church
@@ -39,6 +40,14 @@ class MemberAnnualTarget(models.Model):
     target_amount = models.DecimalField(
         max_digits=15,
         decimal_places=2
+    )
+
+    opening_amount = models.DecimalField(
+        max_digits=15,
+        decimal_places=2,
+        default=0,
+        validators=[MinValueValidator(0)],
+        help_text="Amount received before contributions were recorded in Bahasha.",
     )
 
     contributed_amount = models.DecimalField(

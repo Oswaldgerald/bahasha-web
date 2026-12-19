@@ -1,7 +1,9 @@
 from datetime import date
 from decimal import Decimal
+from io import StringIO
 
 from django.core.exceptions import ValidationError
+from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
@@ -12,9 +14,10 @@ from contribution_weeks.models import ContributionWeek
 from financial_years.models import FinancialYear
 from members.models import Member
 from users.models import User
+from web.forms import MemberAnnualTargetForm
 
 from .models import Contribution
-from .services import contribution_target_key, save_contribution
+from .services import contribution_target_key, refresh_target, save_contribution
 
 
 class ContributionServiceTests(TestCase):
@@ -112,6 +115,92 @@ class ContributionServiceTests(TestCase):
 
         self.target.refresh_from_db()
         self.assertEqual(self.target.contributed_amount, Decimal("0.00"))
+
+    def set_opening(self, amount):
+        self.target.opening_amount = Decimal(amount)
+        return refresh_target(self.target)
+
+    def assert_target(self, contributed, remaining):
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.contributed_amount, Decimal(contributed))
+        self.assertEqual(self.target.remaining_amount, Decimal(remaining))
+
+    def test_opening_balance_survives_posting_editing_and_reposting(self):
+        self.set_opening("100.00")
+        contribution = save_contribution(self.contribution())
+        self.assert_target("350.00", "650.00")
+
+        key = contribution_target_key(contribution)
+        contribution.amount = Decimal("400.00")
+        save_contribution(contribution, key)
+        self.assert_target("500.00", "500.00")
+
+        save_contribution(contribution, key)
+        self.assert_target("500.00", "500.00")
+
+        contribution.status = "REVERSED"
+        save_contribution(contribution, key)
+        self.assert_target("100.00", "900.00")
+
+    def test_editing_the_opening_balance_replaces_only_the_opening(self):
+        save_contribution(self.contribution())
+        self.set_opening("100.00")
+        self.set_opening("40.00")
+        self.assert_target("290.00", "710.00")
+
+    def target_fields(self, **overrides):
+        return {"member": self.member.pk, "church": self.church.pk, "financial_year": self.financial_year.pk,
+                "category": self.category.pk, "target_amount": "1000.00", "opening_amount": "75.00"} | overrides
+
+    def test_target_created_after_contributions_counts_them_once(self):
+        self.target.delete()
+        save_contribution(self.contribution())
+        form = MemberAnnualTargetForm(self.target_fields())
+        self.assertTrue(form.is_valid(), form.errors)
+        target = form.save()
+        self.assertEqual(target.contributed_amount, Decimal("325.00"))
+
+        form = MemberAnnualTargetForm(self.target_fields(target_amount="2000.00"), instance=target)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.target = form.save()
+        self.assert_target("325.00", "1675.00")
+
+    def test_negative_opening_balance_is_rejected(self):
+        form = MemberAnnualTargetForm(self.target_fields(opening_amount="-1"), instance=self.target)
+        self.assertIn("opening_amount", form.errors)
+
+    def test_member_details_reports_and_dashboard_agree_on_openings(self):
+        self.financial_year.is_active = True
+        self.financial_year.save()
+        self.set_opening("100.00")
+        save_contribution(self.contribution())
+        self.client.force_login(self.admin)
+
+        def read(name, args=(), **query):
+            response = self.client.get(reverse(f"web-api-v1:{name}", args=args), query)
+            self.assertEqual(response.status_code, 200, response.content)
+            return response.json()
+
+        profile = read("member_profile", [self.member.pk])
+        statement = read("report_member_statement", member=self.member.pk)
+        dashboard = read("dashboard")
+        totals = [profile["contributed"], profile["targets"][0]["contributed"],
+                  statement["total"], statement["targets"][0]["contributed"],
+                  read("report_summary")["items"][0]["contributed"],
+                  dashboard["total_contributed"], dashboard["category_performance"][0]["total_contributed"]]
+        self.assertEqual(totals, ["350.00"] * len(totals))
+        openings = [profile["opening_total"], statement["opening"], dashboard["total_opening"]]
+        self.assertEqual(openings, ["100.00"] * len(openings))
+
+    def test_opening_audit_lists_unexplained_totals_without_changing_them(self):
+        self.set_opening("100.00")
+        MemberAnnualTarget.objects.filter(pk=self.target.pk).update(contributed_amount=Decimal("180.00"))
+        output = StringIO()
+        call_command("audit_opening_balances", stdout=output)
+        self.assertIn("unexplained=80.00", output.getvalue())
+        self.assertIn("1 annual targets need review.", output.getvalue())
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.contributed_amount, Decimal("180.00"))
 
     def test_non_positive_amount_is_rejected(self):
         with self.assertRaises(ValidationError):

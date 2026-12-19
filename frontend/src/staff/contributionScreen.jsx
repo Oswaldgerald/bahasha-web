@@ -1,6 +1,7 @@
 import React, {useEffect, useState} from "react";
 import {createRoot} from "react-dom/client";
 import {ArrowLeft, BadgeCheck, ChevronLeft, ChevronRight, Eye, FileUp, HandCoins, History, Search, SquarePen} from "lucide-react";
+import {BusyIcon} from "../crossLoader";
 import {ContributionEditor, ContributionField} from "./contributionEditor";
 import {csrfToken, memberRequest} from "./memberTransfer";
 import {StaffShell} from "./shell";
@@ -135,7 +136,7 @@ function UploadDetail({data, refresh}) {
     ];
     return <>
         <div className="list-toolbar"><a className="btn-secondary" href={tabUrl("uploads")}><ArrowLeft aria-hidden="true" /> All Uploads</a>
-            {item.approve_url && <button type="button" className="btn-primary" disabled={busy} onClick={approve}><BadgeCheck aria-hidden="true" />
+            {item.approve_url && <button type="button" className="btn-primary" disabled={busy} onClick={approve}><BusyIcon busy={busy} icon={BadgeCheck} />
                 {busy ? "Posting…" : "Approve Contributions"}</button>}</div>
         {notice && <div className={`flash-message ${notice.error ? "error" : "success"}`} role={notice.error ? "alert" : "status"}>{notice.text}</div>}
         <section className="card contribution-upload-detail">

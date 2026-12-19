@@ -2,13 +2,13 @@ from decimal import Decimal
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from django.db.models import Sum
 from django.utils import timezone
 
 from annual_targets.models import MemberAnnualTarget
 from categories.models import ContributionCategory
 from contribution_weeks.models import ContributionWeek
 from contributions.models import Contribution
+from contributions.services import refresh_target
 from financial_years.models import FinancialYear
 from members.models import Member
 
@@ -150,16 +150,6 @@ class Command(BaseCommand):
                 contribution.save()
                 created_count += 1
 
-            contributed = (
-                Contribution.objects.filter(
-                    member=member,
-                    church=member.church,
-                    financial_year=year,
-                    category=category,
-                    status="POSTED",
-                ).aggregate(total=Sum("amount"))["total"]
-                or Decimal("0.00")
-            )
             target, _ = MemberAnnualTarget.objects.get_or_create(
                 member=member,
                 church=member.church,
@@ -168,9 +158,8 @@ class Command(BaseCommand):
                 defaults={"target_amount": settings["target"]},
             )
             target.target_amount = settings["target"]
-            target.contributed_amount = contributed
             target.full_clean()
-            target.save()
+            refresh_target(target)
 
         self.stdout.write(
             self.style.SUCCESS(

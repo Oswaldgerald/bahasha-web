@@ -8,7 +8,7 @@ from django.test import SimpleTestCase
 class ProductionDocumentationTests(SimpleTestCase):
     """Keep maintainability documentation present as production code grows."""
 
-    excluded_directories = {"migrations", "staticfiles", "venv"}
+    excluded_directories = {"browser_tests", "migrations", "staticfiles", "venv"}
 
     def production_python_files(self):
         """Yield application Python files while excluding generated and test code."""

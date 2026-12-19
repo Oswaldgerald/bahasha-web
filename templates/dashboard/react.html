@@ -6,6 +6,6 @@
     data-session-url="{% url 'web-api-v1:session' %}"
     data-dashboard-url="{% url 'web-api-v1:dashboard' %}"
     data-login-url="{% url 'login' %}?next={% url 'web_dashboard' %}">
-    <main class="staff-bootstrap">Loading dashboard&hellip;</main>
+    <main class="staff-bootstrap" role="status">Loading dashboard&hellip;</main>
 </div>
 {% endblock %}

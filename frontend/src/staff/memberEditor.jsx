@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from "react";
 import {ArrowLeft, ArrowRight, Eye, EyeOff, Save, UserRound} from "lucide-react";
+import {BusyIcon} from "../crossLoader";
 import {sections} from "./memberFields";
 import {DateField} from "../dateField";
 import {clearChoiceError, focusInvalidChoice} from "./choiceValidation";
@@ -194,7 +195,7 @@ export function MemberEditor({config, url, submitUrl, edit}) {
             <a className="btn-secondary" href={config.cancel_url}>Cancel · Ghairi</a>
             {step > 0 && <button className="btn-secondary" type="button" onClick={() => go(step - 1)}><ArrowLeft aria-hidden="true" /> Back · Rudi</button>}
             <button className="btn-primary" type="submit" disabled={busy || optionsBusy || Boolean(optionError)}>
-                {step === sections.length - 1 ? <><Save aria-hidden="true" /> {busy ? "Saving…" : "Save Member · Hifadhi msharika"}</>
+                {step === sections.length - 1 ? <><BusyIcon busy={busy} icon={Save} /> {busy ? "Saving…" : "Save Member · Hifadhi msharika"}</>
                     : <>Continue · Endelea <ArrowRight aria-hidden="true" /></>}
             </button>
         </div>

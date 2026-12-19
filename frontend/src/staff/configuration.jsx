@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from "react";
 import {createRoot} from "react-dom/client";
 import {Check, ChevronDown, ChevronLeft, ChevronRight, ListFilter, LockKeyhole, Plus, Save, SquarePen} from "lucide-react";
+import {BusyIcon} from "../crossLoader";
 import {StaffShell} from "./shell";
 import {clearChoiceError, focusInvalidChoice} from "./choiceValidation";
 import {csrfToken, memberRequest} from "./memberTransfer";
@@ -81,7 +82,7 @@ function Workspace({picker}) {
                     searchable aria-invalid={error.length > 0} aria-describedby={error.length ? "workspace-errors" : undefined} />
                 <FieldErrors messages={error} id="workspace-errors" />
             </div>
-            <button type="submit" className="btn-primary" disabled={busy}><Check aria-hidden="true" /> {busy ? "Applying…" : "Apply Church"}</button>
+            <button type="submit" className="btn-primary" disabled={busy}><BusyIcon busy={busy} icon={Check} /> {busy ? "Applying…" : "Apply Church"}</button>
         </form>
     </section>;
 }
@@ -207,7 +208,7 @@ function Editor({data}) {
         </section>
         <div className="form-actions config-editor-actions">
             <a className="btn-secondary" href={data.cancel_url}>Cancel <small lang="sw">Ghairi</small></a>
-            <button type="submit" className="btn-primary" disabled={busy}><Save aria-hidden="true" /> {busy ? "Saving…" : "Save"}</button>
+            <button type="submit" className="btn-primary" disabled={busy}><BusyIcon busy={busy} icon={Save} /> {busy ? "Saving…" : "Save"}</button>
         </div>
     </form>;
 }

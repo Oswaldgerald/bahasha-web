@@ -600,10 +600,6 @@
     transform: translateX(3px);
 }
 
-.reg-btn-filled[data-busy="true"] svg {
-    animation: reg-spin 900ms linear infinite;
-}
-
 .reg-btn-outlined {
     background: var(--reg-surface);
     border-color: var(--reg-outline);
@@ -640,10 +636,6 @@
 
 @keyframes reg-ripple {
     to { opacity: 0; transform: scale(1); }
-}
-
-@keyframes reg-spin {
-    to { transform: rotate(360deg); }
 }
 
 @media (max-width: 820px) {

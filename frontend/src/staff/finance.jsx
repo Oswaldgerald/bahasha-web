@@ -3,6 +3,7 @@ import {createRoot} from "react-dom/client";
 import {BadgeDollarSign, Building2, CalendarPlus, ChevronLeft, ChevronRight, CircleCheck, Gift,
     HandHeart, HeartHandshake, Landmark, ListFilter, LockKeyhole, Plus, Save, Scale, SquarePen,
     Tractor, UsersRound} from "lucide-react";
+import {BusyIcon} from "../crossLoader";
 import {StaffShell} from "./shell";
 import {DateField} from "../dateField";
 import {clearChoiceError, focusInvalidChoice} from "./choiceValidation";
@@ -281,7 +282,7 @@ function Editor({data}) {
         <div className="form-actions config-editor-actions">
             <a className="btn-secondary" href={config.cancel_url}>{generating && result ? "Back to Weeks" : "Cancel · Ghairi"}</a>
             <button className="btn-primary" type="submit" disabled={busy || loading || Boolean(optionsError)}>
-                {generating ? <CalendarPlus aria-hidden="true" /> : <Save aria-hidden="true" />}
+                <BusyIcon busy={busy} icon={generating ? CalendarPlus : Save} />
                 {busy ? "Saving…" : generating ? "Generate Weeks" : "Save Changes"}
             </button>
         </div>

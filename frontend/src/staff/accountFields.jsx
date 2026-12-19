@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from "react";
 import {Eye, EyeOff, KeyRound, Save, UserRound} from "lucide-react";
+import {BusyIcon} from "../crossLoader";
 import {csrfToken, memberRequest} from "./memberTransfer";
 
 const labels = {
@@ -134,7 +135,7 @@ export function AccountEditor({data, submitUrl, mode, title, refresh}) {
         </div>
         <div className="form-actions config-editor-actions">
             {!profile && <a href={data.cancel_url} className="btn-secondary">Cancel <small lang="sw">Ghairi</small></a>}
-            <button className="btn-primary" disabled={busy} type="submit">{password ? <KeyRound aria-hidden="true" /> : <Save aria-hidden="true" />}
+            <button className="btn-primary" disabled={busy} type="submit"><BusyIcon busy={busy} icon={password ? KeyRound : Save} />
                 {busy ? "Saving…" : password ? "Change Password" : "Save Changes"}</button>
         </div>
     </form>;

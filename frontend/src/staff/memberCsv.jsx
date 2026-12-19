@@ -1,5 +1,6 @@
 import React, {useRef, useState} from "react";
 import {Download, FileCheck, FileUp, X} from "lucide-react";
+import {BusyIcon} from "../crossLoader";
 import {csvDescriptions} from "./memberFields";
 import {Errors} from "./memberEditor";
 import {csrfToken, memberRequest} from "./memberTransfer";
@@ -63,7 +64,7 @@ export function MemberCsv({config, submitUrl}) {
             {result && <p role="status" className="flash-message success">{result.imported_count} members imported successfully.</p>}
             <div className="form-actions member-import-actions">
                 <a className="btn-secondary" href={config.directory_url}>{result ? "Back to Washarika" : "Cancel · Ghairi"}</a>
-                <button type="submit" className="btn-primary" disabled={busy || !file}><FileUp aria-hidden="true" /> {busy ? "Uploading…" : "Upload Members"}</button>
+                <button type="submit" className="btn-primary" disabled={busy || !file}><BusyIcon busy={busy} icon={FileUp} /> {busy ? "Uploading…" : "Upload Members"}</button>
             </div>
         </form></section>
         {rows.length > 0 && <section className="card member-data-card member-import-errors" aria-label="Import errors"><div className="member-import-error-heading">

@@ -1,0 +1,85 @@
+/* Cross-shaped loading indicator: the beams fill with light, then drain away. */
+.cross-loader,
+.staff-bootstrap[role="status"]::before {
+    --cross-height: 56px;
+    --cross-beam: calc(var(--cross-height) * 0.18);
+    --cross-arm: calc(var(--cross-height) * 0.24);
+    --cross-fill: var(--color-brand, #1e4a7a);
+    --cross-track: color-mix(in srgb, var(--cross-fill) 16%, transparent);
+    --cross-glow: rgba(242, 193, 78, 0.6);
+    animation: cross-loader-fill 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+    background-image:
+        linear-gradient(var(--cross-fill), var(--cross-fill)),
+        linear-gradient(var(--cross-fill), var(--cross-fill)),
+        linear-gradient(var(--cross-track), var(--cross-track)),
+        linear-gradient(var(--cross-track), var(--cross-track));
+    background-position: 50% 0, 0 var(--cross-arm), 50% 0, 0 var(--cross-arm);
+    background-repeat: no-repeat;
+    background-size: var(--cross-beam) 0, 0 var(--cross-beam), var(--cross-beam) 100%, 100% var(--cross-beam);
+    border-radius: 2px;
+    display: inline-block;
+    flex: none;
+    height: var(--cross-height);
+    width: calc(var(--cross-height) * 0.72);
+}
+
+.cross-loader-inline {
+    --cross-height: 1.15em;
+    --cross-fill: currentColor;
+    --cross-track: color-mix(in srgb, currentColor 30%, transparent);
+    vertical-align: -0.2em;
+}
+
+.staff-bootstrap[role="status"] {
+    flex-direction: column;
+    justify-content: center;
+    min-height: min(50vh, 360px);
+    text-align: center;
+}
+
+.staff-bootstrap[role="status"]::before {
+    content: "";
+}
+
+@keyframes cross-loader-fill {
+    0% {
+        background-position: 50% 0, 0 var(--cross-arm), 50% 0, 0 var(--cross-arm);
+        background-size: var(--cross-beam) 0, 0 var(--cross-beam), var(--cross-beam) 100%, 100% var(--cross-beam);
+        filter: none;
+    }
+
+    35% {
+        background-position: 50% 0, 0 var(--cross-arm), 50% 0, 0 var(--cross-arm);
+        background-size: var(--cross-beam) 100%, 0 var(--cross-beam), var(--cross-beam) 100%, 100% var(--cross-beam);
+    }
+
+    55% {
+        background-position: 50% 0, 0 var(--cross-arm), 50% 0, 0 var(--cross-arm);
+        background-size: var(--cross-beam) 100%, 100% var(--cross-beam), var(--cross-beam) 100%, 100% var(--cross-beam);
+        filter: drop-shadow(0 0 6px var(--cross-glow));
+    }
+
+    60% {
+        background-position: 50% 100%, 100% var(--cross-arm), 50% 0, 0 var(--cross-arm);
+        background-size: var(--cross-beam) 100%, 100% var(--cross-beam), var(--cross-beam) 100%, 100% var(--cross-beam);
+        filter: drop-shadow(0 0 6px var(--cross-glow));
+    }
+
+    100% {
+        background-position: 50% 100%, 100% var(--cross-arm), 50% 0, 0 var(--cross-arm);
+        background-size: var(--cross-beam) 0, 0 var(--cross-beam), var(--cross-beam) 100%, 100% var(--cross-beam);
+        filter: none;
+    }
+}
+
+@keyframes cross-loader-breathe {
+    50% { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cross-loader,
+    .staff-bootstrap[role="status"]::before {
+        animation: cross-loader-breathe 2.4s ease-in-out infinite;
+        background-size: var(--cross-beam) 100%, 100% var(--cross-beam), var(--cross-beam) 100%, 100% var(--cross-beam);
+    }
+}

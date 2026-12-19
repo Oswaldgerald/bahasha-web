@@ -1,8 +1,8 @@
 import React, {useRef, useState} from "react";
 import {ListFilter, Send} from "lucide-react";
-import {BusyIcon} from "../crossLoader";
+import {BusyIcon} from "../../shared/ui/crossLoader";
 import {FieldSelect, filters, stamp, Table} from "./reportUI";
-import {csrfToken, memberRequest} from "./memberTransfer";
+import {csrfToken, staffRequest} from "../../shared/api/staffRequest";
 
 export function Activity({data, audit}) {
     const filterName = audit ? "action" : "status";
@@ -53,7 +53,7 @@ export function Compose({data, submitUrl}) {
         if (payload.church) payload.church = Number(payload.church);
         setBusy(true); setErrors({});
         try {
-            const result = await memberRequest(submitUrl, {method: "POST",
+            const result = await staffRequest(submitUrl, {method: "POST",
                 headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken()},
                 body: JSON.stringify(payload)});
             window.location.assign(result.redirect);

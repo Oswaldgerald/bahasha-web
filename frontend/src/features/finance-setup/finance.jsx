@@ -3,11 +3,11 @@ import {createRoot} from "react-dom/client";
 import {BadgeDollarSign, Building2, CalendarPlus, ChevronLeft, ChevronRight, CircleCheck, Gift,
     HandHeart, HeartHandshake, Landmark, ListFilter, LockKeyhole, Plus, Save, Scale, SquarePen,
     Tractor, UsersRound} from "lucide-react";
-import {BusyIcon} from "../crossLoader";
-import {StaffShell} from "./shell";
-import {DateField} from "../dateField";
-import {clearChoiceError, focusInvalidChoice} from "./choiceValidation";
-import {csrfToken, memberRequest} from "./memberTransfer";
+import {BusyIcon} from "../../shared/ui/crossLoader";
+import {StaffShell} from "../../layouts/shell";
+import {DateField} from "../../shared/ui/dateField";
+import {clearChoiceError, focusInvalidChoice} from "../../shared/forms/choiceValidation";
+import {csrfToken, staffRequest} from "../../shared/api/staffRequest";
 
 const root = document.getElementById("staff-root");
 const {kind, pageTitle, sessionUrl, url, submitUrl, generate} = root.dataset;
@@ -50,7 +50,7 @@ const categoryIcons = {"hand-heart": HandHeart, landmark: Landmark, scale: Scale
     tractor: Tractor, gift: Gift, "heart-handshake": HeartHandshake, "badge-dollar-sign": BadgeDollarSign, "building-2": Building2};
 
 async function post(endpoint, payload) {
-    return memberRequest(endpoint, {method: "POST", headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken()},
+    return staffRequest(endpoint, {method: "POST", headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken()},
         body: JSON.stringify(payload)});
 }
 
@@ -213,7 +213,7 @@ function Editor({data}) {
         params.set("church", church);
         setLoading(true); setOptionsError("");
         try {
-            const next = await memberRequest(url + "?" + params);
+            const next = await staffRequest(url + "?" + params);
             setConfig(next);
             setRevision(current => current + 1);
         } catch (error) {setOptionsError(error.message);}
@@ -298,7 +298,7 @@ function Finance() {
     const [error, setError] = useState("");
     const [attempt, setAttempt] = useState(0);
     async function load(options) {
-        const [session, data] = await Promise.all([memberRequest(sessionUrl, options), memberRequest(dataUrl, options)]);
+        const [session, data] = await Promise.all([staffRequest(sessionUrl, options), staffRequest(dataUrl, options)]);
         if (!options?.signal?.aborted) setState({session, data});
     }
     useEffect(() => {

@@ -1,9 +1,9 @@
 import React, {useRef, useState} from "react";
 import {Download, FileCheck, FileUp, X} from "lucide-react";
-import {BusyIcon} from "../crossLoader";
+import {BusyIcon} from "../../shared/ui/crossLoader";
 import {csvDescriptions} from "./memberFields";
 import {Errors} from "./memberEditor";
-import {csrfToken, memberRequest} from "./memberTransfer";
+import {csrfToken, staffRequest} from "../../shared/api/staffRequest";
 
 export function MemberCsv({config, submitUrl}) {
     const input = useRef(null);
@@ -30,7 +30,7 @@ export function MemberCsv({config, submitUrl}) {
         const body = new FormData();
         body.append("file", file);
         try {
-            setResult(await memberRequest(submitUrl, {method: "POST", headers: {"X-CSRFToken": csrfToken()}, body}));
+            setResult(await staffRequest(submitUrl, {method: "POST", headers: {"X-CSRFToken": csrfToken()}, body}));
             setFile(null); input.current.value = "";
         } catch (failure) {
             setRows(failure.result?.rows ?? []);

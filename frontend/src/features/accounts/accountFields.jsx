@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from "react";
 import {Eye, EyeOff, KeyRound, Save, UserRound} from "lucide-react";
-import {BusyIcon} from "../crossLoader";
-import {csrfToken, memberRequest} from "./memberTransfer";
+import {BusyIcon} from "../../shared/ui/crossLoader";
+import {csrfToken, staffRequest} from "../../shared/api/staffRequest";
 
 const labels = {
     full_name: ["Full name", "Jina kamili"], username: ["Username", "Jina la mtumiaji"],
@@ -86,7 +86,7 @@ export function AccountEditor({data, submitUrl, mode, title, refresh}) {
         setErrors({});
         setNotice("");
         try {
-            const result = await memberRequest(submitUrl, {method: "POST", headers, body});
+            const result = await staffRequest(submitUrl, {method: "POST", headers, body});
             if (profile) {
                 if (photoInput.current) photoInput.current.value = "";
                 setPreview("");

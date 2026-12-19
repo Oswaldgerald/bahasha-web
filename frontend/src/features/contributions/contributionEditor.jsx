@@ -1,8 +1,8 @@
 import React, {useEffect, useRef, useState} from "react";
 import {FileCheck, FileSpreadsheet, FolderOpen, Save, ScanLine, X} from "lucide-react";
-import {BusyIcon} from "../crossLoader";
-import {csrfToken, memberRequest} from "./memberTransfer";
-import {DateField} from "../dateField";
+import {BusyIcon} from "../../shared/ui/crossLoader";
+import {csrfToken, staffRequest} from "../../shared/api/staffRequest";
+import {DateField} from "../../shared/ui/dateField";
 
 const labels = {
     q: ["Search", "Tafuta"], church: ["Church", "Kanisa"], member: ["Member", "Msharika"],
@@ -98,7 +98,7 @@ export function ContributionEditor({data, url, submit, mode}) {
     async function loadOptions(church, year) {
         setLoading(true); setOptionsError("");
         try {
-            const next = await memberRequest(url + "?" + new URLSearchParams({church, year}));
+            const next = await staffRequest(url + "?" + new URLSearchParams({church, year}));
             setConfig(next);
             setRevision(value => value + 1);
         } catch (failure) {setOptionsError(failure.message);}
@@ -130,7 +130,7 @@ export function ContributionEditor({data, url, submit, mode}) {
             body = JSON.stringify({fields});
         }
         try {
-            const result = await memberRequest(submit, {method: "POST", headers, body});
+            const result = await staffRequest(submit, {method: "POST", headers, body});
             window.location.assign(result.redirect);
         } catch (failure) {
             setErrors(failure.result?.errors ?? {__all__: [failure.message]});

@@ -1,10 +1,10 @@
 import React, {useEffect, useState} from "react";
 import {createRoot} from "react-dom/client";
 import {ArrowLeft, BadgeCheck, ChevronLeft, ChevronRight, Eye, FileUp, HandCoins, History, Search, SquarePen} from "lucide-react";
-import {BusyIcon} from "../crossLoader";
+import {BusyIcon} from "../../shared/ui/crossLoader";
 import {ContributionEditor, ContributionField} from "./contributionEditor";
-import {csrfToken, memberRequest} from "./memberTransfer";
-import {StaffShell} from "./shell";
+import {csrfToken, staffRequest} from "../../shared/api/staffRequest";
+import {StaffShell} from "../../layouts/shell";
 
 const root = document.getElementById("staff-root");
 const {mode, pageTitle, sessionUrl, url, submitUrl, workspace} = root.dataset;
@@ -66,7 +66,7 @@ function Records({data}) {
         if (name !== "financial_year") return;
         setBusy(true); setError("");
         try {
-            const updated = await memberRequest(url + "?" + new URLSearchParams({financial_year: value}));
+            const updated = await staffRequest(url + "?" + new URLSearchParams({financial_year: value}));
             setWeekSpec(updated.fields.contribution_week);
             setRevision(previous => previous + 1);
         } catch (failure) {setError(failure.message);}
@@ -122,7 +122,7 @@ function UploadDetail({data, refresh}) {
         if (busy || !window.confirm(`Post contributions from batch ${item.reference}?`)) return;
         setBusy(true); setNotice(null);
         try {
-            await memberRequest(item.approve_url, {method: "POST", headers: {"X-CSRFToken": csrfToken()}});
+            await staffRequest(item.approve_url, {method: "POST", headers: {"X-CSRFToken": csrfToken()}});
             setNotice({text: "Upload approved and contributions posted."});
             await refresh();
         } catch (failure) {setNotice({error: true, text: failure.message});}
@@ -159,8 +159,8 @@ function ContributionScreen() {
     const [error, setError] = useState("");
     const [attempt, setAttempt] = useState(0);
     async function load(options) {
-        const [session, data] = await Promise.all([memberRequest(sessionUrl, options),
-            memberRequest(url + (submitUrl ? "" : window.location.search), options)]);
+        const [session, data] = await Promise.all([staffRequest(sessionUrl, options),
+            staffRequest(url + (submitUrl ? "" : window.location.search), options)]);
         if (!options?.signal?.aborted) setState({session, data});
     }
     useEffect(() => {

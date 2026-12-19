@@ -3,8 +3,8 @@ import {createRoot} from "react-dom/client";
 import {MemberCsv} from "./memberCsv";
 import {MemberEditor} from "./memberEditor";
 import {MemberCard, MemberProfile} from "./memberProfile";
-import {memberRequest} from "./memberTransfer";
-import {StaffShell} from "./shell";
+import {staffRequest} from "../../shared/api/staffRequest";
+import {StaffShell} from "../../layouts/shell";
 
 const root = document.getElementById("staff-root");
 const {mode, pageTitle, sessionUrl, url, submitUrl} = root.dataset;
@@ -18,7 +18,7 @@ function Screen() {
     useEffect(() => {
         const controller = new AbortController();
         const options = {signal: controller.signal};
-        Promise.all([memberRequest(sessionUrl, options), memberRequest(url, options)]).then(([identity, response]) => {
+        Promise.all([staffRequest(sessionUrl, options), staffRequest(url, options)]).then(([identity, response]) => {
             if (!controller.signal.aborted) {setSession(identity); setData(response);}
         }).catch(failure => {if (!controller.signal.aborted) setError(failure.message);});
         return () => controller.abort();
@@ -29,7 +29,7 @@ function Screen() {
     </div> : !data ? <div className="staff-bootstrap" role="status">Loading&hellip;</div>
         : mode === "csv" ? <MemberCsv config={data} submitUrl={submitUrl} />
         : mode === "card" ? <MemberCard member={data} />
-        : mode === "profile" ? <MemberProfile member={data} refresh={async () => setData(await memberRequest(url))} />
+        : mode === "profile" ? <MemberProfile member={data} refresh={async () => setData(await staffRequest(url))} />
         : <MemberEditor config={data} url={url} submitUrl={submitUrl} edit={mode === "edit"} />;
     return session ? <StaffShell session={session} page={page}>{body}</StaffShell> : <main>{body}</main>;
 }

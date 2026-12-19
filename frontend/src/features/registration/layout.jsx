@@ -1,6 +1,6 @@
 import React from "react";
 import { ArrowLeft, ArrowRight, Check, Info, Send, ShieldCheck } from "lucide-react";
-import { CrossLoader } from "../crossLoader";
+import { CrossLoader } from "../../shared/ui/crossLoader";
 import { EDUCATION_STEP, STEPS } from "./steps";
 
 const PERCENT = 100;

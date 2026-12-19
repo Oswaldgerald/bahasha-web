@@ -2,7 +2,7 @@ import React, {useEffect, useState} from "react";
 import {createRoot} from "react-dom/client";
 import {Check, ChevronLeft, ChevronRight, Clock, Download, Eye, FileUp, ListFilter, Plus,
     Search, SquarePen, UserCheck, UsersRound, UserX, X} from "lucide-react";
-import {StaffShell} from "./shell";
+import {StaffShell} from "../../layouts/shell";
 
 const root = document.getElementById("staff-root");
 const queue = root.dataset.mode === "approvals";

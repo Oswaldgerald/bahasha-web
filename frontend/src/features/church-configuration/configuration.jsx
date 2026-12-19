@@ -1,10 +1,10 @@
 import React, {useEffect, useRef, useState} from "react";
 import {createRoot} from "react-dom/client";
 import {Check, ChevronDown, ChevronLeft, ChevronRight, ListFilter, LockKeyhole, Plus, Save, SquarePen} from "lucide-react";
-import {BusyIcon} from "../crossLoader";
-import {StaffShell} from "./shell";
-import {clearChoiceError, focusInvalidChoice} from "./choiceValidation";
-import {csrfToken, memberRequest} from "./memberTransfer";
+import {BusyIcon} from "../../shared/ui/crossLoader";
+import {StaffShell} from "../../layouts/shell";
+import {clearChoiceError, focusInvalidChoice} from "../../shared/forms/choiceValidation";
+import {csrfToken, staffRequest} from "../../shared/api/staffRequest";
 
 const root = document.getElementById("staff-root");
 const {kind, pageTitle, sessionUrl, url, submitUrl} = root.dataset;
@@ -221,7 +221,7 @@ function Configuration() {
     useEffect(() => {
         const controller = new AbortController();
         const options = {signal: controller.signal};
-        Promise.all([memberRequest(sessionUrl, options), memberRequest(url + (submitUrl ? "" : window.location.search), options)])
+        Promise.all([staffRequest(sessionUrl, options), staffRequest(url + (submitUrl ? "" : window.location.search), options)])
             .then(([session, data]) => {if (!controller.signal.aborted) setState({session, data});})
             .catch(failure => {if (!controller.signal.aborted) setError(failure.message);});
         return () => controller.abort();

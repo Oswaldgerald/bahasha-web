@@ -1,10 +1,10 @@
 import React, {useEffect, useRef, useState} from "react";
 import {ArrowLeft, ArrowRight, Eye, EyeOff, Save, UserRound} from "lucide-react";
-import {BusyIcon} from "../crossLoader";
+import {BusyIcon} from "../../shared/ui/crossLoader";
 import {sections} from "./memberFields";
-import {DateField} from "../dateField";
-import {clearChoiceError, focusInvalidChoice} from "./choiceValidation";
-import {csrfToken, memberRequest} from "./memberTransfer";
+import {DateField} from "../../shared/ui/dateField";
+import {clearChoiceError, focusInvalidChoice} from "../../shared/forms/choiceValidation";
+import {csrfToken, staffRequest} from "../../shared/api/staffRequest";
 
 export function Errors({messages, id}) {
     return messages?.length > 0 && <ul className="errorlist" id={id}>{messages.map((message, i) => <li key={i}>{message}</li>)}</ul>;
@@ -110,7 +110,7 @@ export function MemberEditor({config, url, submitUrl, edit}) {
         setOptionsBusy(true);
         setOptionError("");
         try {
-            const updated = await memberRequest(url + "?" + new URLSearchParams({church}));
+            const updated = await staffRequest(url + "?" + new URLSearchParams({church}));
             setFields(updated.fields);
             setRevision(value => value + 1);
         } catch (error) {
@@ -135,7 +135,7 @@ export function MemberEditor({config, url, submitUrl, edit}) {
         setBusy(true);
         setErrors({});
         try {
-            const result = await memberRequest(submitUrl, {method: "POST", headers: {"X-CSRFToken": csrfToken()}, body: payload});
+            const result = await staffRequest(submitUrl, {method: "POST", headers: {"X-CSRFToken": csrfToken()}, body: payload});
             window.location.assign(result.redirect);
         } catch (error) {
             const messages = error.result?.errors ?? {__all__: [error.message]};

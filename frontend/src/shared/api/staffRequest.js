@@ -2,7 +2,7 @@ export function csrfToken() {
     return document.querySelector("#staff-csrf input").value;
 }
 
-export async function memberRequest(url, options) {
+export async function staffRequest(url, options) {
     const response = await fetch(url, options);
     if (response.status === 401) {
         window.location.assign(document.getElementById("staff-root").dataset.loginUrl);

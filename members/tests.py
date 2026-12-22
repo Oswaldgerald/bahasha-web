@@ -1,4 +1,5 @@
 from io import BytesIO
+from datetime import timedelta
 from tempfile import TemporaryDirectory
 
 from PIL import Image
@@ -16,7 +17,7 @@ from users.models import User
 
 from .forms import MemberCreateForm, MemberEditForm
 from .csv_io import MemberCsvImportError, import_members_csv
-from .models import Member
+from .models import ApplicationAccessCode, Member
 from .services import approve_member, create_member, reject_member
 
 
@@ -325,6 +326,103 @@ class MemberViewTests(TestCase):
             bahasha_number="VIEW-B-001",
         )
         self.client.force_login(self.admin)
+
+    def test_registration_lookup_only_exposes_the_signed_in_members_record(self):
+        url = reverse("member_registration_lookup")
+        self.client.logout()
+        self.assertEqual(self.client.post(url, {"bahasha_number": self.member.bahasha_number}).status_code, 401)
+
+        self.client.force_login(self.member.user)
+        config = self.client.get(reverse("member_registration"), {"tab": "existing"}).context["registration_data"]
+        self.assertTrue(config["signedIn"])
+        self.assertNotIn("fields", config)
+        self.assertEqual(self.client.post(url, {"bahasha_number": self.other_member.bahasha_number}).status_code, 404)
+        self.assertEqual(self.client.post(url, {"bahasha_number": "VIEW-B"}).status_code, 404)
+
+        response = self.client.post(url, {"bahasha_number": " view-b-002 "})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {
+            "number": self.member.bahasha_number,
+            "approval": self.member.get_approval_status_display(),
+            "active": self.member.is_active,
+            "editUrl": reverse("web_profile"),
+        })
+        self.assertIn("no-store", response["Cache-Control"])
+
+    def test_registration_lookup_accepts_only_the_signed_in_members_registered_phone(self):
+        url = reverse("member_registration_lookup")
+        self.client.logout()
+        self.assertEqual(self.client.post(url, {"phone_number": "0700100022"}).status_code, 401)
+        self.client.force_login(self.member.user)
+        for phone in ("0700 100 022", "+255 700 100 022"):
+            with self.subTest(phone=phone):
+                response = self.client.post(url, {"phone_number": phone})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["number"], self.member.bahasha_number)
+        self.assertEqual(self.client.post(url, {"phone_number": self.other_member.user.phone_number}).status_code, 404)
+        self.assertEqual(self.client.post(url, {"phone_number": "invalid"}).status_code, 400)
+        self.assertEqual(self.client.post(url, {
+            "phone_number": "0700100022", "bahasha_number": self.member.bahasha_number,
+        }).status_code, 400)
+
+    def test_office_code_allows_one_verification_and_limited_pending_edits(self):
+        issue = reverse("member_application_code", args=[self.member.pk])
+        verify = reverse("member_application_verify")
+        update = reverse("member_application_update")
+        confirmed = {"identity_verified": "yes"}
+        self.assertEqual(self.client.post(issue).status_code, 400)
+        other = reverse("member_application_code", args=[self.other_member.pk])
+        self.assertEqual(self.client.post(other, confirmed).status_code, 404)
+        issued = self.client.post(issue, confirmed)
+        self.assertEqual(issued.status_code, 200)
+        code = issued.json()["code"]
+        self.assertEqual(len(code), 12)
+        self.assertNotEqual(ApplicationAccessCode.objects.get(member=self.member).digest, code)
+        self.assertIn("no-store", issued["Cache-Control"])
+
+        applicant = Client(enforce_csrf_checks=True)
+        self.assertEqual(applicant.post(verify, {}).status_code, 403)
+        applicant.get(reverse("member_registration"))
+        headers = {"X-CSRFToken": applicant.cookies["csrftoken"].value}
+        self.assertEqual(applicant.post(update, {}, headers=headers).status_code, 403)
+        self.assertEqual(applicant.post(verify, {"phone_number": "0700100021", "code": code}, headers=headers).status_code, 400)
+        payload = {"phone_number": "0700 100 022", "code": code}
+        verified = applicant.post(verify, payload, headers=headers)
+        self.assertEqual(verified.status_code, 200)
+        self.assertNotIn("_auth_user_id", applicant.session)
+        self.assertEqual(verified.json()["approval"], "Pending")
+        self.assertNotIn("phone_number", verified.json()["fields"])
+        self.assertEqual(applicant.post(verify, payload, headers=headers).status_code, 400)
+        result = applicant.post(update, {
+            "full_name": "Corrected Name", "education": "Diploma",
+            "approval_status": "APPROVED", "phone_number": "0700111111",
+        }, headers=headers)
+        self.assertEqual(result.status_code, 200, result.content)
+        self.member.refresh_from_db()
+        self.assertEqual(self.member.user.full_name, "Corrected Name")
+        self.assertEqual(self.member.education, "Diploma")
+        self.assertEqual(self.member.approval_status, "PENDING")
+        self.assertEqual(self.member.user.phone_number, "255700100022")
+        self.member.approval_status = "APPROVED"
+        self.member.save(update_fields=["approval_status"])
+        self.assertEqual(applicant.post(update, {"full_name": "Another Name"}, headers=headers).status_code, 409)
+
+    def test_office_code_expires_and_wrong_guesses_lock_the_code(self):
+        issue = reverse("member_application_code", args=[self.member.pk])
+        verify = reverse("member_application_verify")
+        code = self.client.post(issue, {"identity_verified": "yes"}).json()["code"]
+        self.client.logout()
+        payload = {"phone_number": "0700100022", "code": code}
+        record = ApplicationAccessCode.objects.get(member=self.member)
+        ApplicationAccessCode.objects.filter(pk=record.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
+        self.assertEqual(self.client.post(verify, payload).status_code, 400)
+        ApplicationAccessCode.objects.filter(pk=record.pk).update(expires_at=timezone.now() + timedelta(minutes=5))
+        wrong = str((int(code) + 1) % 10**12).zfill(12)
+        for _ in range(5):
+            self.assertEqual(self.client.post(verify, payload | {"code": wrong}).status_code, 400)
+        self.assertEqual(self.client.post(verify, payload).status_code, 400)
+        record.refresh_from_db()
+        self.assertEqual(record.attempts, 5)
 
     def test_member_pages_do_not_expose_another_church(self):
         list_response = self.client.get(reverse("web-api-v1:member_directory"))

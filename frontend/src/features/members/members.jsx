@@ -3,6 +3,7 @@ import {createRoot} from "react-dom/client";
 import {Check, ChevronLeft, ChevronRight, Clock, Download, Eye, FileUp, ListFilter, Plus,
     Search, SquarePen, UserCheck, UsersRound, UserX, X} from "lucide-react";
 import {StaffShell} from "../../layouts/shell";
+import {ApplicationCode} from "./applicationCode";
 
 const root = document.getElementById("staff-root");
 const queue = root.dataset.mode === "approvals";
@@ -130,6 +131,7 @@ function MemberTable({data, busy, onReview}) {
                         <a className="icon-action" href={member.detail_url} title="View member" aria-label={`View ${member.name}`}><Eye aria-hidden="true" /></a>
                         {!queue && member.edit_url && <a className="icon-action" href={member.edit_url} title="Edit member" aria-label={`Edit ${member.name}`}><SquarePen aria-hidden="true" /></a>}
                         {member.review_url && <>
+                            {queue && member.application_code_url && <ApplicationCode member={member} disabled={busy} />}
                             <button type="button" className="member-action member-action-approve" disabled={busy} onClick={() => onReview(member, "approve")}><Check aria-hidden="true" /> Approve</button>
                             <button type="button" className="member-action member-action-reject" disabled={busy} onClick={() => onReview(member, "reject")}><X aria-hidden="true" /> Reject</button>
                         </>}

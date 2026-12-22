@@ -14,6 +14,7 @@ from audit_logs.services import create_audit_log
 from churches.models import ChurchGroup
 from jumuiya.models import Jumuiya
 from users.profile_pictures import profile_picture_response
+from users.phone_numbers import normalize_phone_number, split_phone_number
 from users.rate_limits import throttle_response
 from users.public_auth import public_auth_screen
 from members.access import (
@@ -24,6 +25,7 @@ from members.access import (
 from members.services import MemberAlreadyReviewed, review_member
 from members.web_editor import csv_download
 from .forms import MemberRegistrationForm
+from .models import Member
 from web.access import (
     member_management_required,
     scope_queryset_to_church,
@@ -34,8 +36,18 @@ from web.access import (
 @require_GET
 def member_registration(request):
     """Serve the React registration shell with current public form choices."""
+    page_url = reverse("member_registration")
+    access = {
+        "signedIn": request.user.is_authenticated,
+        "loginUrl": reverse("login"),
+        "memberLoginUrl": reverse("login", query={"next": f"{page_url}?tab=existing"}),
+        "lookupUrl": reverse("member_registration_lookup"),
+        "verifyApplicationUrl": reverse("member_application_verify"),
+        "updateApplicationUrl": reverse("member_application_update"),
+        "csrfToken": get_token(request),
+    }
     if request.user.is_authenticated:
-        return redirect("web_profile")
+        return render(request, "members/register.html", {"registration_data": access})
     form = MemberRegistrationForm()
     choices = {}
     for name, field in form.fields.items():
@@ -48,6 +60,7 @@ def member_registration(request):
     ).values_list("church_id", "pk", "name"):
         communities.setdefault(str(church_id), []).append([str(pk), name])
     return render(request, "members/register.html", {"registration_data": {
+        **access,
         "available": form.has_active_church,
         "fields": {
             name: {
@@ -61,10 +74,43 @@ def member_registration(request):
         "communities": communities,
         "fixedChurch": str(form.initial.get("church") or ""),
         "countryCode": str(form["phone_country_code"].value() or ""),
-        "csrfToken": get_token(request),
         "submitUrl": reverse("web_member_registration_create"),
-        "loginUrl": reverse("login"),
     }})
+
+
+@never_cache
+@require_POST
+def member_registration_lookup(request):
+    """Match an identifier against the signed-in member's own record."""
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Sign in to check your membership."}, status=401)
+    number = request.POST.get("bahasha_number", "").strip()
+    phone = request.POST.get("phone_number", "").strip()
+    if bool(number) == bool(phone):
+        return JsonResponse({"error": "Enter either a Bahasha number or a phone number."}, status=400)
+    members = Member.objects.filter(user=request.user)
+    if phone:
+        if len(phone) > 30 or any(char not in "+0123456789 ()-" for char in phone):
+            return JsonResponse({"error": "Enter a valid phone number."}, status=400)
+        try:
+            country, local = split_phone_number(phone) if phone.startswith("+") else ("255", phone)
+            entered = normalize_phone_number(country, local)
+            registered = normalize_phone_number(*split_phone_number(request.user.phone_number))
+        except ValidationError:
+            return JsonResponse({"error": "Enter a valid phone number."}, status=400)
+        member = members.first() if entered == registered else None
+    else:
+        if len(number) > Member._meta.get_field("bahasha_number").max_length:
+            return JsonResponse({"error": "Enter a valid Bahasha number."}, status=400)
+        member = members.filter(bahasha_number__iexact=number).first()
+    if not member:
+        return JsonResponse({"error": "That number does not match your account."}, status=404)
+    return JsonResponse({
+        "number": member.bahasha_number,
+        "approval": member.get_approval_status_display(),
+        "active": member.is_active,
+        "editUrl": reverse("web_profile"),
+    })
 
 
 @never_cache

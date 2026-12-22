@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { ContactRound, UserPlus } from "lucide-react";
 import { STEPS } from "./steps";
 import { Sidebar } from "./layout";
 import { RegistrationForm } from "./form";
 import { NETWORK_ERROR, PASSWORD_MISMATCH, passwordsDiffer, sendRegistration, validateStep } from "./submission";
 import { useRipple } from "./ripple";
+import { MembershipLookup } from "./membershipLookup";
 
 const LAST_STEP = STEPS.length - 1;
 const DATE_FOR = { is_baptized: "baptism_date", is_confirmed: "confirmation_date" };
@@ -26,6 +28,8 @@ function Unavailable({ loginUrl }) {
 }
 
 function Registration({ config }) {
+    const [tab, setTab] = useState(() => config.signedIn ||
+        new URLSearchParams(window.location.search).get("tab") === "existing" ? "existing" : "new");
     const [current, setCurrent] = useState(0);
     const [direction, setDirection] = useState("forward");
     const [church, setChurch] = useState(config.fixedChurch);
@@ -115,13 +119,34 @@ function Registration({ config }) {
     };
     const context = { config, answers, errors, church };
     const state = { current, direction, notice, busy, skips };
+    const tabs = config.signedIn ? [["existing", "Existing Member", ContactRound]]
+        : [["new", "New Registration", UserPlus], ["existing", "Existing Member", ContactRound]];
     return <div className="reg-page" ref={pageRef}>
         <main className="reg-card" aria-labelledby="reg-title">
-            <Sidebar current={current} busy={busy} onSelect={goTo} />
+            <Sidebar current={current} busy={busy} onSelect={goTo} showSteps={tab === "new" && config.available} />
             <section className="reg-main">
-                {config.available
-                    ? <RegistrationForm formRef={formRef} state={state} context={context} actions={actions} />
-                    : <Unavailable loginUrl={config.loginUrl} />}
+                <div className="reg-entry-tabs" role="tablist" aria-label="Registration options"
+                    onKeyDown={event => {
+                        if (busy || tabs.length < 2 || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                        event.preventDefault();
+                        const next = event.key === "Home" ? "new" : event.key === "End" ? "existing" : tab === "new" ? "existing" : "new";
+                        setTab(next);
+                        document.getElementById(`reg-tab-${next}`).focus();
+                    }}>
+                    {tabs.map(([key, label, Icon]) => <button key={key} type="button" role="tab"
+                        disabled={busy && key !== tab} id={`reg-tab-${key}`} aria-controls={`reg-entry-${key}`}
+                        aria-selected={tab === key} tabIndex={tab === key ? 0 : -1} onClick={() => setTab(key)}>
+                        <Icon aria-hidden="true" />{label}
+                    </button>)}
+                </div>
+                {!config.signedIn && <div id="reg-entry-new" role="tabpanel" aria-labelledby="reg-tab-new" hidden={tab !== "new"}>
+                    {config.available
+                        ? <RegistrationForm formRef={formRef} state={state} context={context} actions={actions} />
+                        : <Unavailable loginUrl={config.loginUrl} />}
+                </div>}
+                <div id="reg-entry-existing" role="tabpanel" aria-labelledby="reg-tab-existing" hidden={tab !== "existing"}>
+                    <MembershipLookup config={config} />
+                </div>
             </section>
         </main>
         <p className="reg-footer">Bahasha Church Contribution Management System</p>

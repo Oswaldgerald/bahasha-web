@@ -30,14 +30,22 @@
     vertical-align: -0.2em;
 }
 
-.staff-bootstrap[role="status"] {
+#staff-root .staff-bootstrap[role="status"] {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    box-sizing: border-box;
+    background: var(--color-page);
+    gap: 14px;
+    align-items: center;
     flex-direction: column;
+    flex-wrap: nowrap;
     justify-content: center;
-    min-height: min(50vh, 360px);
     text-align: center;
 }
 
 .staff-bootstrap[role="status"]::before {
+    --cross-height: 96px;
     content: "";
 }
 

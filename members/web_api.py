@@ -38,6 +38,7 @@ class MemberRow(Schema):
     detail_url: str
     edit_url: str | None
     review_url: str | None
+    application_code_url: str | None
 
 
 class Directory(Schema):
@@ -93,6 +94,8 @@ def serialize_row(actor, member):
         "detail_url": reverse("web_member_detail", args=args),
         "edit_url": reverse("web_member_edit", args=args) if manageable else None,
         "review_url": reverse("web-api-v1:member_review", args=args)
+        if manageable and member.approval_status == "PENDING" else None,
+        "application_code_url": reverse("member_application_code", args=args)
         if manageable and member.approval_status == "PENDING" else None,
     }
 

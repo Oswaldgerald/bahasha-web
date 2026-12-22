@@ -123,3 +123,13 @@ class Member(models.Model):
         """Return the member name and Bahasha number."""
 
         return f"{self.user.full_name} ({self.bahasha_number})"
+
+
+class ApplicationAccessCode(models.Model):
+    """Current church-office verification code for one application."""
+
+    member = models.OneToOneField(Member, on_delete=models.CASCADE, related_name="application_access_code")
+    digest = models.CharField(max_length=64)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    used_at = models.DateTimeField(null=True)

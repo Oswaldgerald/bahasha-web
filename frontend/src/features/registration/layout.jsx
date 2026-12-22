@@ -26,21 +26,21 @@ function StepItem({ step, index, current, busy, onSelect }) {
     </li>;
 }
 
-export function Sidebar({ current, busy, onSelect }) {
+export function Sidebar({ current, busy, onSelect, showSteps }) {
     return <aside className="reg-sidebar">
         <div className="reg-sidebar-head">
             <p className="reg-brand">Bahasha</p>
             <h1 id="reg-title">Member registration</h1>
             <p className="reg-sidebar-sw" lang="sw">Usajili wa msharika</p>
         </div>
-        <ol className="reg-steps" aria-label="Registration steps">
+        {showSteps && <><ol className="reg-steps" aria-label="Registration steps">
             {STEPS.map((step, index) => <StepItem key={step.title} {...{ step, index, current, busy, onSelect }} />)}
         </ol>
         <p className="reg-sidebar-note">
             <ShieldCheck aria-hidden="true" />
             <span>Your church reviews each application before you can sign in.
                 <span lang="sw"> Kanisa lako hukagua kila ombi kabla ya kuingia.</span></span>
-        </p>
+        </p></>}
     </aside>;
 }
 

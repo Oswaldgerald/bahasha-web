@@ -20,7 +20,10 @@ CODE_MINUTES = 15
 ACCESS_MINUTES = 20
 MAX_ATTEMPTS = 5
 GRANT_KEY = "pending_application_access"
-INVALID_CODE = "The phone number or code is invalid or expired. Ask your church office for a new code."
+INVALID_CODE = (
+    "The phone number or verification code is invalid, or the code has expired. "
+    "Ask your church office for a new verification code."
+)
 
 
 class ApplicationUpdateForm(forms.ModelForm):
@@ -67,7 +70,7 @@ def issue_code(request, member_id):
         expires_at=timezone.now() + timedelta(minutes=CODE_MINUTES),
     )
     create_audit_log(user=request.user, church=member.church, action="OTHER",
-                     description="Issued a pending application access code.",
+                     description="Issued a verification code for a pending application.",
                      entity_type="Member", entity_id=member.pk, request=request)
     return JsonResponse({"code": code, "minutes": CODE_MINUTES})
 
@@ -92,7 +95,7 @@ def application_data(member):
 def verify_code(request):
     """Exchange a valid code for a limited browser session, not a user login."""
     if request.user.is_authenticated:
-        return JsonResponse({"error": "Sign out before using a church office code."}, status=403)
+        return JsonResponse({"error": "Sign out before using a verification code."}, status=403)
     phone = request.POST.get("phone_number", "").strip()
     code = request.POST.get("code", "").strip().replace(" ", "")
     try:
@@ -136,13 +139,15 @@ def update_application(request):
     """Save only applicant-editable fields while the application is pending."""
     grant = request.session.get(GRANT_KEY)
     if not grant or request.user.is_authenticated:
-        return JsonResponse({"error": "Verify your application again."}, status=403)
+        return JsonResponse({"error": "Enter a verification code before updating your application."}, status=403)
     member = Member.objects.select_related("user").select_for_update(of=("self", "user")).filter(
         pk=grant["member"], user__phone_number=grant["phone"],
     ).first()
     cutoff = timezone.now() - timedelta(minutes=ACCESS_MINUTES)
     if not member or not ApplicationAccessCode.objects.filter(pk=grant["code_id"], member=member, used_at__gt=cutoff).exists():
-        return JsonResponse({"error": "Verification expired. Ask your church office for a new code."}, status=403)
+        return JsonResponse({
+            "error": "Verification expired. Ask your church office for a new verification code.",
+        }, status=403)
     if member.approval_status != "PENDING":
         return JsonResponse({"error": "Your application is no longer pending. Contact your church office."}, status=409)
     form = ApplicationUpdateForm(request.POST, instance=member)

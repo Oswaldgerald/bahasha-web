@@ -53,7 +53,7 @@ export function PendingApplication({config, phone, verificationForm, resultRef})
 
     return <div className="reg-pending-application">
         {!record ? <form ref={verificationForm} onSubmit={event => submit(event, true)}>
-            <label htmlFor="application-code">Church office code <small lang="sw">Msimbo kutoka ofisi ya kanisa</small></label>
+            <label htmlFor="application-code">Verification code <small lang="sw">Msimbo wa uthibitisho</small></label>
             <div className="reg-lookup-controls">
                 <input id="application-code" name="code" inputMode="numeric" autoComplete="one-time-code"
                     required maxLength={17} disabled={busy} />
@@ -61,7 +61,7 @@ export function PendingApplication({config, phone, verificationForm, resultRef})
                     <KeyRound aria-hidden="true" /> {busy ? "Verifying..." : "Verify and check status"}
                 </button>
             </div>
-            <p>Ask your church office for a code to check or update your pending application.</p>
+            <p>Ask your church office for a verification code to check or update your pending application.</p>
         </form> : <div className="reg-lookup-result" ref={resultRef} tabIndex={-1}>
             <MembershipResult record={record} identifier={phone.trim()} identifierLabel="Registered phone number"
                 onEdit={Object.keys(record.fields).length ? () => setEditing(true) : undefined} editing={editing} />

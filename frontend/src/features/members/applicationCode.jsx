@@ -18,7 +18,7 @@ export function ApplicationCode({member, disabled}) {
                 body: new FormData(event.currentTarget),
             });
             const data = await response.json();
-            if (!response.ok) throw new Error(data.error || "Could not issue a code.");
+            if (!response.ok) throw new Error(data.error || "Could not issue a verification code.");
             setResult(data);
         } catch (failure) {
             setError(failure.message);
@@ -29,22 +29,22 @@ export function ApplicationCode({member, disabled}) {
 
     return <>
         <button type="button" className="member-action" disabled={disabled} onClick={() => dialog.current.showModal()}>
-            <KeyRound aria-hidden="true" /> Issue code
+            <KeyRound aria-hidden="true" /> Issue verification code
         </button>
-        <dialog ref={dialog} className="member-code-dialog" aria-label={`Application code for ${member.name}`}
+        <dialog ref={dialog} className="member-code-dialog" aria-label={`Verification code for ${member.name}`}
             onCancel={event => {if (busy) event.preventDefault();}}
             onClose={() => {setResult(null); setError("");}}>
-            <h2>Application code</h2>
+            <h2>Verification code</h2>
             <p>{member.name} · {member.phone}</p>
             {result ? <>
                 <p role="status"><strong className="member-code-value">{result.code.match(/.{1,4}/g).join(" ")}</strong></p>
                 <p>Share in person or using the registered contact. Expires in {result.minutes} minutes.</p>
             </> : <form onSubmit={issue}>
-                <p>A new code replaces any previous code for this application.</p>
+                <p>A new verification code replaces any previous code for this application.</p>
                 <label><input type="checkbox" name="identity_verified" value="yes" required /> I verified the applicant’s identity.</label>
                 {error && <p role="alert">{error}</p>}
                 <div className="form-actions"><button type="submit" className="btn-primary" disabled={busy}>
-                    <KeyRound aria-hidden="true" /> {busy ? "Issuing..." : "Generate code"}
+                    <KeyRound aria-hidden="true" /> {busy ? "Issuing..." : "Generate verification code"}
                 </button></div>
             </form>}
             <div className="form-actions"><button type="button" className="btn-secondary" disabled={busy}

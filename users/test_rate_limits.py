@@ -6,6 +6,8 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from redis.exceptions import ConnectionError
 
+from churches.models import Church
+from members.models import Member
 from users.models import User
 from users.rate_limits import request_address, throttle_response
 
@@ -34,6 +36,17 @@ class PublicAccountRateLimitTests(TestCase):
         with patch("users.rate_limits.time.time", return_value=1860):
             self.assertEqual(self.client.post(url, {"username": "sample", "password": "incorrect"},
                                               content_type="application/json").status_code, 401)
+
+    def test_login_limit_applies_to_pending_members(self):
+        church = Church.objects.create(church_code="LIMIT-001", church_name="Limit Church")
+        user = User.objects.create_user(username="pending-limit", full_name="Pending Limit", password="long-password",
+                                        phone_number="255712099001", role="MEMBER", church=church, is_active=False)
+        Member.objects.create(user=user, church=church, bahasha_number="REG-LIMIT", is_active=False)
+        payload = {"username": "pending-limit", "password": "long-password"}
+        url = reverse("web_session_login")
+        for _ in range(8):
+            self.assertEqual(self.client.post(url, payload, content_type="application/json").status_code, 403)
+        self.assertEqual(self.client.post(url, payload, content_type="application/json").status_code, 429)
 
     def test_recovery_limit_does_not_send_extra_mail(self):
         User.objects.create_user(username="recovery-limit", full_name="Recovery Limit", password="long-password",

@@ -49,10 +49,11 @@ def member_registration(request):
     if request.user.is_authenticated:
         return render(request, "members/register.html", {"registration_data": access})
     form = MemberRegistrationForm()
-    choices = {}
-    for name, field in form.fields.items():
-        if name not in {"jumuiya", "church_groups"} and hasattr(field.widget, "choices") and not field.disabled:
-            choices[name] = [[str(value), str(label)] for value, label in field.widget.choices]
+    choices = {
+        name: [[str(value), str(label)] for value, label in field.widget.choices]
+        for name, field in form.fields.items()
+        if name not in {"jumuiya", "church_groups"} and hasattr(field.widget, "choices") and not field.disabled
+    }
     communities = {}
     active_churches = form.fields["church"].queryset
     for church_id, pk, name in Jumuiya.objects.filter(
@@ -105,9 +106,9 @@ def member_registration_lookup(request):
         except ValidationError:
             return JsonResponse({"error": "Enter a valid phone number."}, status=400)
         member = members.first() if entered == registered else None
+    elif len(number) > Member._meta.get_field("bahasha_number").max_length:
+        return JsonResponse({"error": "Enter a valid Bahasha number."}, status=400)
     else:
-        if len(number) > Member._meta.get_field("bahasha_number").max_length:
-            return JsonResponse({"error": "Enter a valid Bahasha number."}, status=400)
         member = members.filter(bahasha_number__iexact=number).first()
     if not member:
         return JsonResponse({"error": "That number does not match your account."}, status=404)

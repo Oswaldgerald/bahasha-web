@@ -42,7 +42,7 @@ class ChurchGroupChoiceField(forms.ModelMultipleChoiceField):
     """Display group type and indicate existing inactive memberships."""
 
     def label_from_instance(self, group):
-        """Include the type in the searchable label."""
+        """Label a group by name, marking inactive ones."""
         suffix = "" if group.is_active else " (inactive)"
         return f"{group.name}{suffix}"
 

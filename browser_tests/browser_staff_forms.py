@@ -92,7 +92,7 @@ class StaffFormTests(BrowserTestCase):
         self.fill_personal_details("700000202")
         self.proceed()
         self.see_step("Church Information")
-        self.page.locator("#member-bahasha_number").fill("BT-1")
+        self.page.locator("#member-bahasha_number").fill("1001")
         tehama = self.page.get_by_role("checkbox", name="Tehama")
         expect(tehama).to_have_count(0)
         self.choose("member-volunteer_interest", "Yes")

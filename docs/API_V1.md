@@ -278,7 +278,7 @@ SMS or OTP recovery is outside v1 until phone ownership verification exists.
   "username": "amina",
   "email": "amina@example.org",
   "phone_number": "+255700000000",
-  "bahasha_number": "BHS-00412",
+  "bahasha_number": "412",
   "gender": "female",
   "marital_status": "married",
   "approval_status": "approved",

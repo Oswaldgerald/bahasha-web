@@ -16,6 +16,7 @@ from users.profile_pictures import validate_profile_picture
 from web.access import inherit_church_field
 
 from .models import Member
+from .bahasha_numbers import MAX_DIGITS, validate_new_number
 from .services import create_member, register_member, update_member
 
 
@@ -121,6 +122,8 @@ class MemberBaseForm(forms.Form):
         inherit_church_field(self, self.request_user)
         self._scope_relationship_fields()
         self._set_member_initial_values()
+        if not self.member:
+            self.fields["bahasha_number"].max_length = MAX_DIGITS
 
     def _selected_church_id(self):
         """Resolve the submitted or existing church used for field scoping."""
@@ -234,9 +237,11 @@ class MemberBaseForm(forms.Form):
         )
 
     def clean_bahasha_number(self):
-        """Require a Bahasha number unique outside the current member."""
+        """Require a unique number, and a short numeric one when it is new."""
 
         bahasha_number = self.cleaned_data["bahasha_number"].strip().upper()
+        if not self.member or bahasha_number != self.member.bahasha_number.upper():
+            validate_new_number(bahasha_number)
         queryset = Member.objects.filter(bahasha_number__iexact=bahasha_number)
         if self.member:
             queryset = queryset.exclude(id=self.member.id)

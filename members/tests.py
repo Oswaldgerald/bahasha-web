@@ -149,7 +149,7 @@ class MemberFormTests(TestCase):
             "password": "Strong-Test-Password-2026",
             "church": str(self.church.id),
             "jumuiya": str(self.jumuiya.id),
-            "bahasha_number": "form-b-001",
+            "bahasha_number": " 1001 ",
             "gender": "MALE",
             "marital_status": "SINGLE",
             "church_groups": [str(self.choir.id)],
@@ -239,7 +239,7 @@ class MemberFormTests(TestCase):
 
         self.assertTrue(form.is_valid(), form.errors)
         member = form.save()
-        self.assertEqual(member.bahasha_number, "FORM-B-001")
+        self.assertEqual(member.bahasha_number, "1001")
         self.assertIsNotNone(member.approved_at)
         self.assertLessEqual(member.approved_at, timezone.now())
 
@@ -530,7 +530,7 @@ class MemberViewTests(TestCase):
         payload = {
             "username": "phase-two-member", "password": "Sample-Long-Password-542!",
             "full_name": "Phase Two Member", "phone_country_code": "255",
-            "phone_number": "715100055", "bahasha_number": "PHASE-002",
+            "phone_number": "715100055", "bahasha_number": "1002",
             "approval_status": "APPROVED", "church": str(self.other_church.pk),
             "church_groups": [str(self.group.pk)], "is_baptized": "true",
             "baptism_date": "2020-02-10",
@@ -715,7 +715,7 @@ class MemberRegistrationTests(TestCase):
         self.assertEqual(member.church, self.church)
         self.assertEqual(member.user.role, "MEMBER")
         self.assertEqual(member.approval_status, "PENDING")
-        self.assertTrue(member.bahasha_number.startswith("REG-"))
+        self.assertEqual(member.bahasha_number, "1")
         self.assertEqual(member.residence_area, "Kinondoni")
         self.assertEqual(member.gender, "FEMALE")
         self.assertEqual(member.marital_status, "MARRIED")

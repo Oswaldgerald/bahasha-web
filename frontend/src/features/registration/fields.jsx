@@ -2,9 +2,11 @@ import React from "react";
 import {
     DateControl, FileControl, PasswordControl, SelectControl, SwitchControl, TextControl, TextareaControl, TileControl,
 } from "./controls";
-import { EducationControl, SkillsControl, VolunteerControl } from "./educationControls";
+import { EducationControl, SkillsControl } from "./educationControls";
+import { VolunteerControl } from "./volunteerControl";
 
 const SEARCHABLE = new Set(["church", "jumuiya", "phone_country_code"]);
+const CHURCH_CHOICES = new Set(["jumuiya", "volunteer_groups"]);
 const TILE_LIMIT = 5;
 const CONTROLS = {
     text: TextControl, tel: TextControl, email: TextControl, password: PasswordControl,
@@ -20,13 +22,14 @@ function jumuiyaPlaceholder(church, communities) {
 }
 
 function choiceOptions(name, { config, church }) {
+    if (name === "volunteer_groups") return config.groups?.[church] ?? [];
     if (name !== "jumuiya") return config.choices[name];
     const communities = config.communities?.[church] ?? [];
     return [["", jumuiyaPlaceholder(church, communities)], ...communities];
 }
 
 function controlKind(definition, options) {
-    if (!options) return definition.type;
+    if (!options || definition.type === "volunteering") return definition.type;
     const real = options.filter(([value]) => value !== "");
     return SEARCHABLE.has(definition.name) || real.length > TILE_LIMIT ? "select" : "tiles";
 }
@@ -89,7 +92,7 @@ export function Field({ definition, context, order }) {
     if (!spec) return null;
     const state = fieldState(definition, spec, context);
     const Control = CONTROLS[state.kind];
-    const controlKey = definition.name === "jumuiya" ? context.church : definition.name;
+    const controlKey = CHURCH_CHOICES.has(definition.name) ? context.church : definition.name;
     return <div className={fieldClass(definition)} hidden={state.hidden} style={{ "--i": order }}>
         <FieldLabel definition={definition} state={state} showOptional={!spec.required && !context.optionalStep} />
         <Control key={controlKey} definition={definition} spec={spec} state={state} />

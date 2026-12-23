@@ -21,11 +21,14 @@ from .services import create_member, register_member, update_member
 
 PROFILE_FIELDS = (
     "birthplace", "baptism_date", "confirmation_date", "occupation",
-    "workplace", "education", "professional_skills", "volunteer_interest", "volunteer_areas",
+    "workplace", "education", "professional_skills", "volunteer_interest",
     "date_of_birth", "is_baptized", "is_confirmed", "residence_area",
     "residence_neighborhood", "residence_street", "residence_house_number",
     "residence_directions", "participates_online_only",
 )
+
+
+GROUP_FIELDS = ("church_groups", "volunteer_groups")
 
 
 class ChurchGroupChoiceField(forms.ModelMultipleChoiceField):
@@ -92,7 +95,7 @@ class MemberBaseForm(forms.Form):
     education = forms.CharField(max_length=120, required=False)
     professional_skills = forms.CharField(max_length=255, required=False)
     volunteer_interest = forms.NullBooleanField(required=False)
-    volunteer_areas = forms.CharField(max_length=255, required=False)
+    volunteer_groups = ChurchGroupChoiceField(queryset=ChurchGroup.objects.none(), required=False)
     residence_area = forms.CharField(max_length=120, required=False)
     residence_neighborhood = forms.CharField(max_length=120, required=False)
     residence_street = forms.CharField(max_length=120, required=False)
@@ -148,12 +151,13 @@ class MemberBaseForm(forms.Form):
         else:
             self.fields["jumuiya"].queryset = Jumuiya.objects.none()
 
-        allowed_groups = Q(is_active=True)
-        if self.member:
-            allowed_groups |= Q(pk__in=self.member.church_groups.values("pk"))
-        self.fields["church_groups"].queryset = ChurchGroup.objects.filter(
-            allowed_groups, church_id__in=church_queryset.values("pk")
-        ).filter(church_id=church_id).order_by("kind", "name", "pk")
+        for name in GROUP_FIELDS:
+            allowed_groups = Q(is_active=True)
+            if self.member:
+                allowed_groups |= Q(pk__in=getattr(self.member, name).values("pk"))
+            self.fields[name].queryset = ChurchGroup.objects.filter(
+                allowed_groups, church_id__in=church_queryset.values("pk")
+            ).filter(church_id=church_id).order_by("kind", "name", "pk")
 
     def _set_member_initial_values(self):
         """Populate edit-form values from the linked user and member records."""
@@ -169,7 +173,8 @@ class MemberBaseForm(forms.Form):
         self.fields["email"].initial = self.member.user.email
         self.fields["church"].initial = self.member.church
         self.fields["jumuiya"].initial = self.member.jumuiya
-        self.fields["church_groups"].initial = self.member.church_groups.all()
+        for name in GROUP_FIELDS:
+            self.fields[name].initial = getattr(self.member, name).all()
         self.fields["bahasha_number"].initial = self.member.bahasha_number
         self.fields["gender"].initial = self.member.gender
         self.fields["marital_status"].initial = self.member.marital_status
@@ -254,20 +259,16 @@ class MemberBaseForm(forms.Form):
             elif cleaned_data.get(status_field) is False:
                 self.add_error(date_field, "Remove this date or change the answer to Yes.")
         if cleaned_data.get("volunteer_interest") is not True:
-            cleaned_data["volunteer_areas"] = ""
+            cleaned_data["volunteer_groups"] = ChurchGroup.objects.none()
         church = cleaned_data.get("church")
         jumuiya = cleaned_data.get("jumuiya")
-        church_groups = cleaned_data.get("church_groups")
 
         if church and jumuiya and jumuiya.church_id != church.id:
             self.add_error("jumuiya", "Jumuiya must belong to the selected church.")
-        if church and church_groups:
-            invalid_groups = church_groups.exclude(church=church)
-            if invalid_groups.exists():
-                self.add_error(
-                    "church_groups",
-                    "All church groups must belong to the selected church.",
-                )
+        for name in GROUP_FIELDS:
+            groups = cleaned_data.get(name)
+            if church and groups and groups.exclude(church=church).exists():
+                self.add_error(name, "All church groups must belong to the selected church.")
         return cleaned_data
 
 
@@ -327,7 +328,7 @@ class MemberRegistrationForm(MemberCreateForm):
         public_fields = {
             "church", "jumuiya", "full_name", "phone_country_code", "phone_number", "email",
             "username", "password", "password_confirmation", "gender", "marital_status",
-            "profile_picture",
+            "profile_picture", "volunteer_groups",
             *PROFILE_FIELDS,
         }
         for name in self.fields.keys() - public_fields:
@@ -361,6 +362,7 @@ class MemberRegistrationForm(MemberCreateForm):
             self.fields["church"].disabled = True
             self.fields["church"].empty_label = None
             self.fields["jumuiya"].queryset = Jumuiya.objects.filter(church_id=church_ids[0], is_active=True)
+            self.fields["volunteer_groups"].queryset = ChurchGroup.objects.filter(church_id=church_ids[0], is_active=True)
 
     def clean_profile_picture(self):
         """Use the verified image type for the public upload's stored extension."""

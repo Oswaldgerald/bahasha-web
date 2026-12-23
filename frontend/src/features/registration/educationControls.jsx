@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Check, Plus } from "lucide-react";
-import { EDUCATION_LEVELS, VOLUNTEER_AREAS, joinEntries, splitEntries, toggled } from "../../shared/forms/memberOptions";
+import { EDUCATION_LEVELS, joinEntries, splitEntries, toggled } from "../../shared/forms/memberOptions";
 import { SKILLS } from "./steps";
 
 const OTHER_LIMIT = 120;
@@ -37,8 +37,8 @@ function Chip({ option, active, onToggle }) {
     </button>;
 }
 
-function ChipsControl({ state, options, otherLabel, placeholder, initialValue = "" }) {
-    const [entries, setEntries] = useState(() => splitEntries(initialValue, options));
+export function SkillsControl({ state, initialValue = "" }) {
+    const [entries, setEntries] = useState(() => splitEntries(initialValue, SKILLS));
     const [changed, setChanged] = useState(false);
     const value = changed ? joinEntries(entries.chosen, entries.other) : initialValue;
     function change(next) {
@@ -50,21 +50,11 @@ function ChipsControl({ state, options, otherLabel, placeholder, initialValue = 
         <p className="reg-hint">Tap all that apply, or type your own below. <span lang="sw">Chagua zote zinazohusika.</span></p>
         <input type="hidden" name={name} value={value} disabled={disabled} />
         <div className="reg-chips" role="group" aria-labelledby={id + "-label"}>
-            {options.map((option) => <Chip key={option[0]} option={option} active={entries.chosen.includes(option[0])}
+            {SKILLS.map((option) => <Chip key={option[0]} option={option} active={entries.chosen.includes(option[0])}
                 onToggle={(chosen) => change({ chosen: toggled(entries.chosen, chosen) })} />)}
         </div>
         <input id={id} {...aria} disabled={disabled} className="reg-input reg-input-dashed" value={entries.other}
-            maxLength={Math.max(OTHER_LIMIT, initialValue.length)} aria-label={otherLabel}
-            placeholder={placeholder} onChange={({ target }) => change({ other: target.value })} />
+            maxLength={Math.max(OTHER_LIMIT, initialValue.length)} aria-label="Other skill / Ujuzi mwingine"
+            placeholder="Other skill, e.g. Carpentry" onChange={({ target }) => change({ other: target.value })} />
     </div>;
-}
-
-export function SkillsControl({ state, initialValue }) {
-    return <ChipsControl state={state} initialValue={initialValue} options={SKILLS}
-        otherLabel="Other skill / Ujuzi mwingine" placeholder="Other skill, e.g. Carpentry" />;
-}
-
-export function VolunteerControl({ state, initialValue }) {
-    return <ChipsControl state={state} initialValue={initialValue} options={VOLUNTEER_AREAS}
-        otherLabel="Other volunteer area / Eneo lingine" placeholder="Other area, e.g. Decoration" />;
 }

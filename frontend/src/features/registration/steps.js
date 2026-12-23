@@ -27,7 +27,7 @@ export const STEPS = [
             field("is_confirmed", "Confirmed", "Kipaimara", { wide: true }),
             field("confirmation_date", "Confirmation date", "Tarehe ya kipaimara", { type: "date", condition: "is_confirmed" }),
             field("volunteer_interest", "Interested in volunteering?", "Ungependa kujitolea kanisani?", { wide: true }),
-            field("volunteer_areas", "Where would you like to volunteer?", "Ungependa kujitolea wapi?", {
+            field("volunteer_groups", "Which groups would you like to volunteer in?", "Ungependa kujitolea kwenye vikundi gani?", {
                 type: "volunteering", wide: true, condition: "volunteer_interest",
             }),
             field("participates_online_only", "I participate online only", "Ninashiriki mtandaoni tu", { type: "checkbox", wide: true }),

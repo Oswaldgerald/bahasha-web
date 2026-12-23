@@ -7,12 +7,11 @@ import {clearChoiceError, focusInvalidChoice} from "../../shared/forms/choiceVal
 import {educationSpec} from "../../shared/forms/memberOptions";
 import {staffRequest} from "../../shared/api/staffRequest";
 import {checkSections, memberPayload, sectionWithErrors, sendMember} from "./memberSubmission";
-import {VolunteerAreas} from "./volunteerAreas";
 
-const CONDITIONS = {baptism_date: "is_baptized", confirmation_date: "is_confirmed", volunteer_areas: "volunteer_interest"};
+const CONDITIONS = {baptism_date: "is_baptized", confirmation_date: "is_confirmed", volunteer_groups: "volunteer_interest"};
 const DETAIL_FOR = Object.fromEntries(Object.entries(CONDITIONS).map(([detail, answer]) => [answer, detail]));
-const WIDE_KINDS = new Set(["multiple", "textarea", "volunteering"]);
-const SPECS = {education: educationSpec, volunteer_areas: spec => ({...spec, kind: "volunteering"})};
+const WIDE_KINDS = new Set(["multiple", "textarea"]);
+const CHURCH_CHOICES = new Set(["jumuiya", "church_groups", "volunteer_groups"]);
 
 export function Errors({messages, id}) {
     return messages?.length > 0 && <ul className="errorlist" id={id}>{messages.map((message, i) => <li key={i}>{message}</li>)}</ul>;
@@ -57,7 +56,6 @@ function Field({definition: [name, label, sw], spec, value, messages, onChange})
             {["select", "multiple"].includes(spec.kind)
                 ? <Choice {...props} spec={spec} value={value} onChange={onChange} />
                 : spec.kind === "textarea" ? <textarea {...props} rows={3} maxLength={spec.max_length ?? undefined} value={value} onChange={event => onChange(event.target.value)} />
-                : spec.kind === "volunteering" ? <VolunteerAreas {...props} value={value} onChange={onChange} />
                 : spec.kind === "date" ? <DateField {...props} label={label} value={value ?? ""} onChange={onChange} pastOnly />
                 : <div className={spec.kind === "password" ? "member-password" : undefined}>
                     <input {...props} type={name === "phone_number" ? "tel" : show ? "text" : spec.kind} value={value}
@@ -109,8 +107,9 @@ export function MemberEditor({config, url, submitUrl, edit}) {
     function update(name, value) {
         setValues(previous => {
             const next = {...previous, [name]: value};
-            if (name === "church") Object.assign(next, {jumuiya: "", church_groups: []});
-            if (value !== "true" && DETAIL_FOR[name]) next[DETAIL_FOR[name]] = "";
+            if (name === "church") Object.assign(next, {jumuiya: "", church_groups: [], volunteer_groups: []});
+            const detail = DETAIL_FOR[name];
+            if (value !== "true" && detail) next[detail] = Array.isArray(previous[detail]) ? [] : "";
             return next;
         });
         if (name === "church") loadOptions(value);
@@ -203,9 +202,9 @@ export function MemberEditor({config, url, submitUrl, edit}) {
                     {definitions.map(definition => {
                         const [name] = definition;
                         const status = CONDITIONS[name];
-                        const spec = SPECS[name]?.(fields[name]) ?? fields[name];
-                        if (!fields[name] || (status && values[status] !== "true" && !values[name] && !errors[name])) return null;
-                        const dependent = ["jumuiya", "church_groups"].includes(name);
+                        const spec = name === "education" ? educationSpec(fields[name]) : fields[name];
+                        if (!fields[name] || (status && values[status] !== "true" && !values[name]?.length && !errors[name])) return null;
+                        const dependent = CHURCH_CHOICES.has(name);
                         return <Field key={dependent ? name + revision : name} definition={definition} spec={spec}
                             value={values[name]} messages={errors[name]} onChange={value => update(name, value)} />;
                     })}

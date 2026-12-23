@@ -1,10 +1,10 @@
-"""Test step checks, volunteer areas, and members' own detail updates."""
+"""Test step checks, volunteer groups, and members' own detail updates."""
 
 from django.test import TestCase
 from django.urls import reverse
 
 from audit_logs.models import AuditLog
-from churches.models import Church
+from churches.models import Church, ChurchGroup
 from members.models import Member
 from users.models import User
 
@@ -55,21 +55,50 @@ class MemberStepCheckTests(MemberDetailsTestCase):
         self.assertEqual(self.client.post(url).status_code, 404)
 
 
-class VolunteerAreaTests(MemberDetailsTestCase):
-    def save(self, interest):
+class VolunteerGroupTests(MemberDetailsTestCase):
+    def setUp(self):
+        super().setUp()
+        self.group = ChurchGroup.objects.create(church=self.church, name="Tehama")
+
+    def save(self, interest, group=None):
         self.client.force_login(self.admin)
         response = self.client.post(reverse("web-api-v1:member_update", args=[self.member.pk]), {
             "username": "details-member", "full_name": "Details Member", "phone_country_code": "255",
             "phone_number": "700200002", "bahasha_number": "DET-1", "approval_status": "APPROVED",
-            "is_active": "on", "volunteer_interest": interest, "volunteer_areas": "Choir, Decoration",
+            "is_active": "on", "volunteer_interest": interest, "volunteer_groups": [(group or self.group).pk],
         })
-        self.assertEqual(response.status_code, 200)
-        self.member.refresh_from_db()
-        return self.member.volunteer_areas
+        return response
 
-    def test_areas_are_kept_only_for_interested_members(self):
-        self.assertEqual(self.save("true"), "Choir, Decoration")
-        self.assertEqual(self.save("false"), "")
+    def test_groups_are_kept_only_for_interested_members(self):
+        self.assertEqual(self.save("true").status_code, 200)
+        self.assertQuerySetEqual(self.member.volunteer_groups.all(), [self.group])
+        self.assertFalse(self.member.church_groups.exists())
+        profile = self.client.get(reverse("web-api-v1:member_profile", args=[self.member.pk])).json()
+        self.assertEqual(profile["volunteer_groups"], ["Tehama"])
+        self.assertEqual(self.save("false").status_code, 200)
+        self.assertFalse(self.member.volunteer_groups.exists())
+
+    def test_groups_from_another_church_are_rejected(self):
+        other = Church.objects.create(church_code="DET-3", church_name="Another Church")
+        response = self.save("true", ChurchGroup.objects.create(church=other, name="Foreign"))
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("volunteer_groups", response.json()["errors"])
+
+    def test_registration_offers_and_saves_active_groups(self):
+        ChurchGroup.objects.create(church=self.church, name="Closed", is_active=False)
+        page = self.client.get(reverse("member_registration"))
+        self.assertEqual(
+            page.context["registration_data"]["groups"], {str(self.church.pk): [[str(self.group.pk), "Tehama"]]},
+        )
+        response = self.client.post(reverse("web_member_registration_create"), {
+            "full_name": "New Applicant", "phone_country_code": "255", "phone_number": "700200009",
+            "username": "new-applicant", "password": "synthetic-Pass-2026",
+            "password_confirmation": "synthetic-Pass-2026",
+            "volunteer_interest": "true", "volunteer_groups": [self.group.pk],
+        })
+        self.assertEqual(response.status_code, 201)
+        applicant = Member.objects.get(user__username="new-applicant")
+        self.assertQuerySetEqual(applicant.volunteer_groups.all(), [self.group])
 
 
 class OwnDetailsTests(MemberDetailsTestCase):

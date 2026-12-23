@@ -3,12 +3,6 @@ export const EDUCATION_LEVELS = [
     ["Diploma", "Stashahada"], ["Degree", "Shahada"], ["Postgraduate", "Uzamili"],
 ];
 
-export const VOLUNTEER_AREAS = [
-    ["Choir", "Kwaya"], ["Ushering", "Ukaribishaji"], ["Sunday school", "Shule ya Jumapili"],
-    ["Prayer team", "Maombi"], ["Media and sound", "Habari na sauti"], ["Cleaning", "Usafi"],
-    ["Youth ministry", "Vijana"], ["Visiting the sick", "Kutembelea wagonjwa"],
-];
-
 // Education is stored as text, so keep an older free-text answer selectable.
 export function educationSpec(spec) {
     const levels = EDUCATION_LEVELS.map(([value, sw]) => [value, `${value} / ${sw}`]);

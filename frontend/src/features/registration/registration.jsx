@@ -10,7 +10,7 @@ import { MembershipLookup } from "./membershipLookup";
 
 const LAST_STEP = STEPS.length - 1;
 const DETAIL_FOR = {
-    is_baptized: "baptism_date", is_confirmed: "confirmation_date", volunteer_interest: "volunteer_areas",
+    is_baptized: "baptism_date", is_confirmed: "confirmation_date", volunteer_interest: "volunteer_groups",
 };
 
 function withoutKey(key) {

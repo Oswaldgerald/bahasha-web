@@ -3,6 +3,7 @@
 from django.urls import reverse
 from playwright.sync_api import expect
 
+from churches.models import ChurchGroup
 from jumuiya.models import Jumuiya
 from members.models import Member
 
@@ -17,6 +18,7 @@ class RegistrationWizardTests(BrowserTestCase):
         for index, name in ((1, "Amani"), (2, "Upendo")):
             church = create_church(index)
             Jumuiya.objects.create(church=church, name=name)
+            ChurchGroup.objects.create(church=church, name=f"Tehama {index}")
         self.open(reverse("member_registration"))
 
     def proceed(self):
@@ -87,14 +89,20 @@ class RegistrationWizardTests(BrowserTestCase):
         member = Member.objects.get(user__username="neema.test")
         self.assertEqual((member.approval_status, member.jumuiya.name), ("PENDING", "Amani"))
 
-    def test_volunteer_areas_appear_only_after_yes(self):
+    def test_volunteer_groups_follow_the_church_and_answer(self):
         self.reach_church_step()
-        choir = self.page.get_by_role("button", name="Choir")
-        expect(choir).to_be_hidden()
+        self.choose("church", "Test Church 1")
+        group = self.page.get_by_role("button", name="Tehama 1")
+        expect(group).to_be_hidden()
         interest = self.page.locator(".reg-field", has=self.page.locator("[name=volunteer_interest]"))
         interest.get_by_text("Yes").click()
-        choir.click()
-        expect(self.page.locator("input[name=volunteer_areas]")).to_have_value("Choir")
+        group.click()
+        chosen = self.page.locator("input[name=volunteer_groups]")
+        expect(chosen).to_be_enabled()
         interest.locator("label", has=self.page.locator("[value=false]")).click()
-        expect(choir).to_be_hidden()
-        expect(self.page.locator("input[name=volunteer_areas]")).to_be_disabled()
+        expect(group).to_be_hidden()
+        expect(chosen).to_be_disabled()
+        interest.get_by_text("Yes").click()
+        self.choose("church", "Test Church 2")
+        expect(chosen).to_have_count(0)
+        self.see(self.page.get_by_role("button", name="Tehama 2"))

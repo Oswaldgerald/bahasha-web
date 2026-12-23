@@ -7,6 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 from playwright.sync_api import expect
 
+from churches.models import ChurchGroup
 from jumuiya.models import Jumuiya
 from members.models import Member
 
@@ -84,16 +85,18 @@ class StaffFormTests(BrowserTestCase):
         self.proceed()
         self.see_step("Personal Details")
 
-    def test_member_is_added_with_volunteer_areas_and_education(self):
+    def test_member_is_added_with_volunteer_groups_and_education(self):
+        for name in ("Tehama", "Vijana"):
+            ChurchGroup.objects.create(church=self.church, name=name)
         self.visit("web_member_create")
         self.fill_personal_details("700000202")
         self.proceed()
         self.see_step("Church Information")
         self.page.locator("#member-bahasha_number").fill("BT-1")
-        expect(self.page.get_by_label("Choir")).to_have_count(0)
+        expect(self.page.locator("#member-volunteer_groups")).to_have_count(0)
         self.choose("member-volunteer_interest", "Yes")
-        self.page.get_by_label("Choir").check()
-        self.page.locator("#member-volunteer_areas").fill("Decoration, flowers")
+        self.choose("member-volunteer_groups", "Tehama")
+        self.page.keyboard.press("Escape")
         self.snap("volunteer")
         self.assert_fits_viewport()
         self.proceed()
@@ -106,9 +109,11 @@ class StaffFormTests(BrowserTestCase):
         self.page.locator("#member-username").fill("neema.test")
         self.page.locator("#member-password").fill("synthetic-Pass-2026")
         self.page.get_by_role("button", name="Save Member").click()
-        self.see(self.page.get_by_text("Choir, Decoration, flowers"))
+        self.see(self.page.get_by_text("Tehama"))
         member = Member.objects.get(user__username="neema.test")
-        self.assertEqual((member.education, member.volunteer_areas), ("Diploma", "Choir, Decoration, flowers"))
+        self.assertEqual(member.education, "Diploma")
+        self.assertQuerySetEqual(member.volunteer_groups.values_list("name", flat=True), ["Tehama"])
+        self.assertFalse(member.church_groups.exists())
 
     def test_annual_target_explains_missing_setup(self):
         self.visit("web_annual_target_create")

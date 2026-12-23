@@ -13,7 +13,7 @@ from members.csv_io import (
     MemberCsvError, MemberCsvImportError, import_members_csv, write_members_csv,
 )
 from members.csv_forms import MemberCsvUploadForm
-from members.forms import MemberCreateForm, MemberEditForm
+from members.forms import GROUP_FIELDS, MemberCreateForm, MemberEditForm
 from members.web_api import MemberError, require_member_access, router
 from web.access import workspace_church_id
 from web.context_processors import current_workspace
@@ -85,7 +85,7 @@ def editor_payload(actor, member=None, church=None):
     form = MemberEditForm(member=member, request_user=actor) if member else MemberCreateForm(request_user=actor)
     if church is not None and not form.fields["church"].disabled:
         options_form = type(form)({"church": church}, member=member, request_user=actor)
-        for name in ("jumuiya", "church_groups"):
+        for name in ("jumuiya", *GROUP_FIELDS):
             form.fields[name].queryset = options_form.fields[name].queryset
     return {
         "fields": {name: form_spec(form, name, field) for name, field in form.fields.items()},

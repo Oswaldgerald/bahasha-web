@@ -86,3 +86,15 @@ class RegistrationWizardTests(BrowserTestCase):
         self.page.wait_for_url("**" + reverse("member_registration_complete"))
         member = Member.objects.get(user__username="neema.test")
         self.assertEqual((member.approval_status, member.jumuiya.name), ("PENDING", "Amani"))
+
+    def test_volunteer_areas_appear_only_after_yes(self):
+        self.reach_church_step()
+        choir = self.page.get_by_role("button", name="Choir")
+        expect(choir).to_be_hidden()
+        interest = self.page.locator(".reg-field", has=self.page.locator("[name=volunteer_interest]"))
+        interest.get_by_text("Yes").click()
+        choir.click()
+        expect(self.page.locator("input[name=volunteer_areas]")).to_have_value("Choir")
+        interest.locator("label", has=self.page.locator("[value=false]")).click()
+        expect(choir).to_be_hidden()
+        expect(self.page.locator("input[name=volunteer_areas]")).to_be_disabled()

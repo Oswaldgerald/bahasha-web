@@ -11,6 +11,11 @@ const labels = {
     password1: ["Password", "Nenosiri"], password2: ["Confirm password", "Thibitisha nenosiri"],
     old_password: ["Current password", "Nenosiri la sasa"], new_password1: ["New password", "Nenosiri jipya"],
     new_password2: ["Confirm new password", "Thibitisha nenosiri jipya"],
+    education: ["Education", "Elimu"], occupation: ["Occupation", "Kazi au shughuli"],
+    workplace: ["Workplace", "Mahali pa kazi"], professional_skills: ["Skills or profession", "Ujuzi au fani"],
+    residence_area: ["Area", "Eneo"], residence_neighborhood: ["Neighborhood", "Mtaa"],
+    residence_street: ["Street", "Barabara"], residence_house_number: ["House number", "Namba ya nyumba"],
+    residence_directions: ["Directions", "Maelekezo ya kufika"],
 };
 
 function ChoicesField({spec, ...props}) {
@@ -27,11 +32,11 @@ function ChoicesField({spec, ...props}) {
     </select>;
 }
 
-function Issues({values, id}) {
+export function Issues({values, id}) {
     return values?.length ? <ul className="errorlist" id={id}>{values.map((value, i) => <li key={i}>{value}</li>)}</ul> : null;
 }
 
-function Field({name, spec, errors}) {
+export function Field({name, spec, errors}) {
     const [visible, setVisible] = useState(false);
     const id = "account-" + name;
     const [label, sw] = labels[name];
@@ -57,7 +62,7 @@ function Field({name, spec, errors}) {
     </div>;
 }
 
-export function AccountEditor({data, submitUrl, mode, title, refresh}) {
+export function AccountEditor({data, submitUrl, mode, title, refresh, details}) {
     const profile = mode === "profile";
     const password = mode === "password";
     const [busy, setBusy] = useState(false);
@@ -149,7 +154,10 @@ export function AccountEditor({data, submitUrl, mode, title, refresh}) {
                 <dl className="profile-facts"><div><dt>Username</dt><dd>{data.username}</dd></div>
                     <div><dt>Church</dt><dd>{data.church || "Not assigned"}</dd></div></dl>
             </aside>
-            <section className="card profile-settings"><h2>Personal Information</h2>{form}</section>
+            <div className="profile-sections">
+                <section className="card profile-settings"><h2>Personal Information</h2>{form}</section>
+                {details}
+            </div>
         </div>
     </> : <section className="config-editor">
         <h1 className="staff-member-title">{title}<small lang="sw">{password ? "Badili nenosiri" : "Akaunti ya mtumiaji"}</small></h1>

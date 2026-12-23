@@ -27,6 +27,9 @@ export const STEPS = [
             field("is_confirmed", "Confirmed", "Kipaimara", { wide: true }),
             field("confirmation_date", "Confirmation date", "Tarehe ya kipaimara", { type: "date", condition: "is_confirmed" }),
             field("volunteer_interest", "Interested in volunteering?", "Ungependa kujitolea kanisani?", { wide: true }),
+            field("volunteer_areas", "Where would you like to volunteer?", "Ungependa kujitolea wapi?", {
+                type: "volunteering", wide: true, condition: "volunteer_interest",
+            }),
             field("participates_online_only", "I participate online only", "Ninashiriki mtandaoni tu", { type: "checkbox", wide: true }),
         ],
     },
@@ -68,11 +71,6 @@ export const STEPS = [
 export const ADDRESS_FIELDS = [
     field("residence_street", "Street", "Barabara"),
     field("residence_house_number", "House number", "Namba ya nyumba"),
-];
-
-export const EDUCATION_LEVELS = [
-    ["Primary", "Msingi"], ["Secondary", "Sekondari"], ["Certificate", "Cheti"],
-    ["Diploma", "Stashahada"], ["Degree", "Shahada"], ["Postgraduate", "Uzamili"],
 ];
 
 export const SKILLS = [

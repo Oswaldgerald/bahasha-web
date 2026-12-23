@@ -2,7 +2,7 @@ import React from "react";
 import {
     DateControl, FileControl, PasswordControl, SelectControl, SwitchControl, TextControl, TextareaControl, TileControl,
 } from "./controls";
-import { EducationControl, SkillsControl } from "./educationControls";
+import { EducationControl, SkillsControl, VolunteerControl } from "./educationControls";
 
 const SEARCHABLE = new Set(["church", "jumuiya", "phone_country_code"]);
 const TILE_LIMIT = 5;
@@ -10,8 +10,9 @@ const CONTROLS = {
     text: TextControl, tel: TextControl, email: TextControl, password: PasswordControl,
     textarea: TextareaControl, date: DateControl, file: FileControl, checkbox: SwitchControl,
     select: SelectControl, tiles: TileControl, education: EducationControl, skills: SkillsControl,
+    volunteering: VolunteerControl,
 };
-const GROUP_KINDS = new Set(["tiles", "education", "skills"]);
+const GROUP_KINDS = new Set(["tiles", "education", "skills", "volunteering"]);
 
 function jumuiyaPlaceholder(church, communities) {
     if (!church) return "Choose a church first / Chagua kanisa kwanza";

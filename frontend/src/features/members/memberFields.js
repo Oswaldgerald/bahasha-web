@@ -11,6 +11,7 @@ export const sections = [
         ["is_baptized", "Baptized", "Ubatizo"], ["baptism_date", "Baptism date", "Tarehe ya ubatizo"],
         ["is_confirmed", "Confirmed", "Kipaimara"], ["confirmation_date", "Confirmation date", "Tarehe ya kipaimara"],
         ["volunteer_interest", "Interested in volunteering?", "Angependa kujitolea?"],
+        ["volunteer_areas", "Volunteer areas", "Maeneo ya kujitolea"],
         ["church_groups", "Church groups", "Vikundi vya kanisa"], ["demographics", "Demographics", "Taarifa za kijamii"],
     ]],
     ["education-work", "Education and Work", "Elimu na kazi", [

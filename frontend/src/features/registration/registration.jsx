@@ -9,7 +9,9 @@ import { useRipple } from "./ripple";
 import { MembershipLookup } from "./membershipLookup";
 
 const LAST_STEP = STEPS.length - 1;
-const DATE_FOR = { is_baptized: "baptism_date", is_confirmed: "confirmation_date" };
+const DETAIL_FOR = {
+    is_baptized: "baptism_date", is_confirmed: "confirmation_date", volunteer_interest: "volunteer_areas",
+};
 
 function withoutKey(key) {
     return (errors) => Object.fromEntries(Object.entries(errors).filter(([name]) => name !== key));
@@ -102,10 +104,10 @@ function Registration({ config }) {
             setChurch(target.value);
             setErrors(withoutKey("jumuiya"));
         }
-        const date = DATE_FOR[target.name];
-        if (date) {
+        const detail = DETAIL_FOR[target.name];
+        if (detail) {
             setAnswers((previous) => ({ ...previous, [target.name]: target.value }));
-            setErrors(withoutKey(date));
+            setErrors(withoutKey(detail));
         }
         if (target.validity?.valid) target.closest(".choices")?.removeAttribute("aria-invalid");
     }

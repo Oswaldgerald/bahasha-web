@@ -12,6 +12,7 @@ from ninja import Router, Schema
 from ninja.errors import HttpError
 
 from audit_logs.services import create_audit_log
+from members.web_details import own_details_url
 from users.account_services import TargetedPasswordResetForm, deliver_password_reset, user_queryset_for_user
 from users.account_setup import can_set_up_account, send_account_setup
 from users.forms import ProfileUpdateForm, UserCreateForm, UserForm
@@ -138,6 +139,7 @@ class Profile(Editor):
     roles: list[str]
     picture_url: str | None
     change_url: str
+    details_url: str | None
 
 
 READ_ERRORS = {401: Error, 403: Error, 404: Error}
@@ -322,7 +324,7 @@ def account_profile(request):
         "name": user.full_name or user.username, "username": user.username,
         "church": user.church.church_name if user.church else None, "roles": user.system_role_labels,
         "picture_url": reverse("web_profile_picture") if user.profile_picture else None,
-        "change_url": reverse("web_change_password"),
+        "change_url": reverse("web_change_password"), "details_url": own_details_url(user),
     }
 
 

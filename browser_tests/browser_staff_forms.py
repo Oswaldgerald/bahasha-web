@@ -1,0 +1,138 @@
+"""Smoke-test staff forms and the member's own profile."""
+
+import os
+from datetime import timedelta
+
+from django.urls import reverse
+from django.utils import timezone
+from playwright.sync_api import expect
+
+from jumuiya.models import Jumuiya
+from members.models import Member
+
+from .base import MOBILE, BrowserTestCase, create_church, create_period, create_staff
+
+
+class StaffFormTests(BrowserTestCase):
+    def setUp(self):
+        super().setUp()
+        self.page.set_default_timeout(8000)
+        self.church = create_church(1)
+        self.admin = create_staff(self.church, "ADMIN", "255700000201")
+
+    def snap(self, name):
+        """Save a screenshot when SCREENSHOT_DIR is set."""
+        if folder := os.getenv("SCREENSHOT_DIR"):
+            self.page.screenshot(path=f"{folder}/{name}.png", full_page=True)
+
+    def visit(self, route, user=None):
+        self.sign_in(user or self.admin)
+        self.assertEqual(self.open(reverse(route)).status, 200)
+
+    def choose(self, field, option):
+        control = self.page.locator(".form-field", has=self.page.locator(f"#{field}")).locator(".choices")
+        control.click()
+        control.locator(".choices__list--dropdown").get_by_role("option", name=option).click()
+
+    def proceed(self):
+        self.page.get_by_role("button", name="Continue").click()
+
+    def see_step(self, title):
+        self.see(self.page.get_by_role("heading", name=title))
+
+    def fill_personal_details(self, phone):
+        self.page.locator("#member-full_name").fill("Neema Test")
+        self.page.locator("#member-phone_number").fill(phone)
+
+    def test_jumuiya_can_be_created(self):
+        self.visit("web_jumuiya_create")
+        self.page.locator("#config-name").fill("Amani")
+        self.page.get_by_role("button", name="Save").click()
+        self.page.wait_for_url("**" + reverse("web_jumuiya"))
+        self.assertTrue(Jumuiya.objects.filter(church=self.church, name="Amani").exists())
+
+    def test_contribution_year_filter_loads_its_weeks(self):
+        create_period(self.church, 2026)
+        self.visit("web_contributions")
+        self.choose("contribution-financial_year", "2026")
+        expect(self.page.locator("#contribution-contribution_week option")).to_have_count(2)
+        expect(self.page.get_by_role("alert")).to_have_count(0)
+
+    def test_add_member_reports_errors_on_the_current_step(self):
+        self.visit("web_member_create")
+        self.fill_personal_details("700000201")
+        self.proceed()
+        self.see(self.page.get_by_text("Phone number already exists."))
+        self.see_step("Personal Details")
+        self.snap("step-error")
+        self.page.get_by_role("button", name="4. Residence").click()
+        self.see(self.page.get_by_text("Phone number already exists."))
+        self.see_step("Personal Details")
+
+    def test_birth_dates_stop_at_today(self):
+        self.visit("web_member_create")
+        self.fill_personal_details("700000202")
+        today = timezone.localdate()
+        self.page.get_by_role("button", name="Open calendar: Date of birth").click()
+        years = self.page.locator(".date-calendar select").last.locator("option").all_text_contents()
+        self.assertEqual(max(int(year) for year in years), today.year)
+        self.snap("calendar")
+        self.page.get_by_role("button", name="Close calendar").click()
+        birth = self.page.locator("#member-date_of_birth")
+        birth.fill((today + timedelta(days=1)).strftime("%d/%m/%Y"))
+        self.assertEqual(birth.evaluate("input => input.validationMessage"), "The date cannot be in the future.")
+        self.proceed()
+        self.see_step("Personal Details")
+
+    def test_member_is_added_with_volunteer_areas_and_education(self):
+        self.visit("web_member_create")
+        self.fill_personal_details("700000202")
+        self.proceed()
+        self.see_step("Church Information")
+        self.page.locator("#member-bahasha_number").fill("BT-1")
+        expect(self.page.get_by_label("Choir")).to_have_count(0)
+        self.choose("member-volunteer_interest", "Yes")
+        self.page.get_by_label("Choir").check()
+        self.page.locator("#member-volunteer_areas").fill("Decoration, flowers")
+        self.snap("volunteer")
+        self.assert_fits_viewport()
+        self.proceed()
+        self.see_step("Education and Work")
+        self.choose("member-education", "Diploma")
+        self.snap("education")
+        self.proceed()
+        self.see_step("Residence")
+        self.proceed()
+        self.page.locator("#member-username").fill("neema.test")
+        self.page.locator("#member-password").fill("synthetic-Pass-2026")
+        self.page.get_by_role("button", name="Save Member").click()
+        self.see(self.page.get_by_text("Choir, Decoration, flowers"))
+        member = Member.objects.get(user__username="neema.test")
+        self.assertEqual((member.education, member.volunteer_areas), ("Diploma", "Choir, Decoration, flowers"))
+
+    def test_annual_target_explains_missing_setup(self):
+        self.visit("web_annual_target_create")
+        self.see(self.page.get_by_text("This church has no financial years yet."))
+        self.snap("annual-target")
+        self.page.get_by_role("link", name="Add a financial year").click()
+        self.page.wait_for_url("**" + reverse("web_financial_year_create"))
+
+    def test_member_updates_their_own_details(self):
+        user = create_staff(self.church, "MEMBER", "255700000203")
+        member = Member.objects.create(
+            user=user, church=self.church, bahasha_number="BT-2", approval_status="APPROVED", education="Standard 7",
+        )
+        self.visit("web_profile", user)
+        expect(self.page.locator("#account-education")).to_have_value("Standard 7")
+        self.choose("account-education", "Degree")
+        self.page.locator("#account-residence_area").fill("Sinza")
+        self.page.get_by_role("button", name="Save Details").click()
+        self.see(self.page.get_by_text("Details saved."))
+        self.snap("profile")
+        self.page.set_viewport_size(MOBILE)
+        self.visit("web_profile", user)
+        expect(self.page.locator("#account-residence_area")).to_have_value("Sinza")
+        self.snap("profile-mobile")
+        self.assert_fits_viewport()
+        member.refresh_from_db()
+        self.assertEqual((member.education, member.residence_area), ("Degree", "Sinza"))

@@ -1,0 +1,17 @@
+.volunteer-areas {
+    display: grid;
+    gap: 10px 18px;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+}
+
+.volunteer-areas > input {
+    grid-column: 1 / -1;
+}
+
+.volunteer-areas > .config-checkbox {
+    flex-wrap: nowrap;
+}
+
+.volunteer-areas input[type="checkbox"] {
+    flex-shrink: 0;
+}

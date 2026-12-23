@@ -21,7 +21,7 @@ from .services import create_member, register_member, update_member
 
 PROFILE_FIELDS = (
     "birthplace", "baptism_date", "confirmation_date", "occupation",
-    "workplace", "education", "professional_skills", "volunteer_interest",
+    "workplace", "education", "professional_skills", "volunteer_interest", "volunteer_areas",
     "date_of_birth", "is_baptized", "is_confirmed", "residence_area",
     "residence_neighborhood", "residence_street", "residence_house_number",
     "residence_directions", "participates_online_only",
@@ -35,34 +35,6 @@ class ChurchGroupChoiceField(forms.ModelMultipleChoiceField):
         """Include the type in the searchable label."""
         suffix = "" if group.is_active else " (inactive)"
         return f"{group.get_kind_display()} - {group.name}{suffix}"
-
-
-class MemberCsvUploadForm(forms.Form):
-    """Validate member CSV size, extension, and content type."""
-
-    file = forms.FileField(
-        label="Member CSV file",
-        widget=forms.FileInput(
-            attrs={
-                "accept": ".csv,text/csv",
-                "data-member-csv-input": "true",
-            }
-        ),
-        help_text=(
-            "UTF-8 CSV, up to 2 MB and 5,000 member rows. "
-            "Faili la CSV lenye hadi washarika 5,000."
-        ),
-    )
-
-    def clean_file(self):
-        """Reject missing, oversized, or non-CSV member files."""
-
-        uploaded_file = self.cleaned_data["file"]
-        if not uploaded_file.name.lower().endswith(".csv"):
-            raise forms.ValidationError("Upload a file with the .csv extension.")
-        if uploaded_file.size > 2 * 1024 * 1024:
-            raise forms.ValidationError("The CSV file must not exceed 2 MB.")
-        return uploaded_file
 
 
 class MemberBaseForm(forms.Form):
@@ -120,6 +92,7 @@ class MemberBaseForm(forms.Form):
     education = forms.CharField(max_length=120, required=False)
     professional_skills = forms.CharField(max_length=255, required=False)
     volunteer_interest = forms.NullBooleanField(required=False)
+    volunteer_areas = forms.CharField(max_length=255, required=False)
     residence_area = forms.CharField(max_length=120, required=False)
     residence_neighborhood = forms.CharField(max_length=120, required=False)
     residence_street = forms.CharField(max_length=120, required=False)
@@ -280,6 +253,8 @@ class MemberBaseForm(forms.Form):
                 self.add_error(date_field, "The date cannot be before the date of birth.")
             elif cleaned_data.get(status_field) is False:
                 self.add_error(date_field, "Remove this date or change the answer to Yes.")
+        if cleaned_data.get("volunteer_interest") is not True:
+            cleaned_data["volunteer_areas"] = ""
         church = cleaned_data.get("church")
         jumuiya = cleaned_data.get("jumuiya")
         church_groups = cleaned_data.get("church_groups")

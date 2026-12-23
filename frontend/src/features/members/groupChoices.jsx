@@ -1,19 +1,10 @@
 import React from "react";
 import {toggled} from "../../shared/forms/memberOptions";
 
-const SEPARATOR = " - ";
-
-// The server labels each group as "Type - Name".
-function splitLabel(label) {
-    const [kind, ...name] = label.split(SEPARATOR);
-    return {kind, name: name.join(SEPARATOR)};
-}
-
 function GroupChoice({option: [id, label], name, checked, onToggle}) {
-    const group = splitLabel(label);
     return <label className="config-checkbox">
         <input type="checkbox" name={name} value={id} checked={checked} onChange={() => onToggle(id)} />
-        <span>{group.name} <small className="field-translation">{group.kind}</small></span>
+        <span>{label}</span>
     </label>;
 }
 
@@ -26,7 +17,7 @@ export function groupsAfterAnswer(answer, fields, values) {
 
 export function KeptGroups({choices, value}) {
     if (!value.length) return null;
-    const names = choices.filter(([id]) => value.includes(id)).map(([, label]) => splitLabel(label).name);
+    const names = choices.filter(([id]) => value.includes(id)).map(([, label]) => label);
     return <p className="field-help" role="status">This member stays in {names.join(", ")}. Answer Yes to volunteering to change their groups.</p>;
 }
 

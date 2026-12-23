@@ -1,4 +1,4 @@
-import React, {useEffect, useRef, useState} from "react";
+import React, {useEffect, useLayoutEffect, useRef, useState} from "react";
 import {CalendarDays, X} from "lucide-react";
 import {DayPicker} from "react-day-picker";
 
@@ -7,6 +7,7 @@ const tanzania = new Intl.DateTimeFormat("en-CA", {
 });
 
 const LAST_DATE = "9999-12-31";
+const FULL_LENGTH = 10;
 
 function calendarDate(iso) {
     if (!iso) return undefined;
@@ -33,10 +34,20 @@ function parseDate(text) {
     return isoDate(calendarDate(iso)) === iso ? iso : "";
 }
 
-function dateProblem(text, iso, latest) {
+function dateProblem(text, iso, {latest, birthDate}) {
     if (!text.trim()) return "";
     if (!iso) return "Enter a valid date (DD/MM/YYYY).";
-    return iso > latest ? "The date cannot be in the future." : "";
+    if (iso > latest) return "The date cannot be in the future.";
+    return birthDate && iso < birthDate ? "The date cannot be before the date of birth." : "";
+}
+
+// A date that is still being typed is not reported until it is complete or the person leaves the field.
+function isFinished(text, iso, left) {
+    return Boolean(iso) || left || text.length === FULL_LENGTH;
+}
+
+function describe(ids) {
+    return ids.filter(Boolean).join(" ") || undefined;
 }
 
 function calendarRange(today, selected, pastOnly) {
@@ -48,15 +59,21 @@ function calendarRange(today, selected, pastOnly) {
     return {startMonth, endMonth: today, defaultMonth, disabled: {after: today}};
 }
 
-export function DateField({label, name, value, defaultValue, onChange, disabled, pastOnly = false, ...props}) {
+export function DateField({label, name, value, defaultValue, onChange, disabled, pastOnly = false, birthDate, ...props}) {
     const [text, setText] = useState(() => displayDate(value ?? defaultValue));
     const [open, setOpen] = useState(false);
+    const [left, setLeft] = useState(false);
     const input = useRef(null);
     const dialog = useRef(null);
     const trigger = useRef(null);
     const selected = parseDate(text);
     const todayIso = tanzania.format(new Date());
-    const latest = pastOnly ? todayIso : LAST_DATE;
+    const problem = dateProblem(text, selected, {latest: pastOnly ? todayIso : LAST_DATE, birthDate});
+    const reported = Boolean(props["aria-invalid"]);
+    const visible = problem && !reported && isFinished(text, selected, left) ? problem : "";
+    const problemId = props.id + "-problem";
+
+    useLayoutEffect(() => input.current.setCustomValidity(problem), [problem]);
 
     useEffect(() => {
         if (value !== undefined) {
@@ -65,10 +82,9 @@ export function DateField({label, name, value, defaultValue, onChange, disabled,
     }, [value]);
 
     function update(next) {
-        const iso = parseDate(next);
         setText(next);
-        input.current.setCustomValidity(dateProblem(next, iso, latest));
-        onChange?.(iso);
+        setLeft(false);
+        onChange?.(parseDate(next));
     }
 
     function choose(date) {
@@ -82,7 +98,12 @@ export function DateField({label, name, value, defaultValue, onChange, disabled,
     return <div className="date-field">
         <input {...props} ref={input} type="text" placeholder="DD/MM/YYYY" autoComplete="off"
             disabled={disabled} value={text} maxLength={10} onChange={event => update(event.target.value)}
-            onBlur={() => {if (selected) setText(displayDate(selected));}} />
+            aria-invalid={reported || Boolean(visible)}
+            aria-describedby={describe([props["aria-describedby"], visible && problemId])}
+            onBlur={() => {
+                setLeft(true);
+                if (selected) setText(displayDate(selected));
+            }} />
         <input type="hidden" name={name} value={selected} disabled={disabled} />
         <button type="button" ref={trigger} className="date-field-picker" disabled={disabled}
             aria-haspopup="dialog" aria-expanded={open}
@@ -106,5 +127,6 @@ export function DateField({label, name, value, defaultValue, onChange, disabled,
                 </footer>
             </div>}
         </dialog>
+        <p id={problemId} className="date-field-problem" role="status">{visible}</p>
     </div>;
 }

@@ -61,7 +61,8 @@ export function TextareaControl({ definition, spec, state }) {
 }
 
 export function DateControl({ definition, state }) {
-    return <div className="reg-date"><DateField {...state.props} label={definition.label} pastOnly /></div>;
+    return <div className="reg-date"><DateField {...state.props} label={definition.label} pastOnly
+        birthDate={state.birthDate} onChange={state.onDate} /></div>;
 }
 
 function splitBilingual(text) {

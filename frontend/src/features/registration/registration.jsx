@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ContactRound, UserPlus } from "lucide-react";
+import { withoutStaleDateErrors } from "../../shared/forms/memberDates";
 import { STEPS } from "./steps";
 import { Sidebar } from "./layout";
 import { RegistrationForm } from "./form";
@@ -104,6 +105,11 @@ function Registration({ config }) {
         setErrors(withoutKey(detail));
     }
 
+    function changeDate(name, value) {
+        setAnswers((previous) => ({ ...previous, [name]: value }));
+        setErrors((previous) => withoutStaleDateErrors(previous, name));
+    }
+
     function change({ target }) {
         if (target.name === "church") {
             setChurch(target.value);
@@ -120,7 +126,7 @@ function Registration({ config }) {
             goTo(current + 1);
         },
     };
-    const context = { config, answers, errors, church, answer };
+    const context = { config, answers, errors, church, answer, changeDate };
     const state = { current, direction, notice, busy, skips };
     const tabs = config.signedIn ? [["existing", "Existing Member", ContactRound]]
         : [["new", "New Registration", UserPlus], ["existing", "Existing Member", ContactRound]];

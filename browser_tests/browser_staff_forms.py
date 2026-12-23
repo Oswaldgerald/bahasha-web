@@ -13,6 +13,8 @@ from members.models import Member
 
 from .base import MOBILE, BrowserTestCase, create_church, create_period, create_staff
 
+BEFORE_BIRTH = "The date cannot be before the date of birth."
+
 
 class StaffFormTests(BrowserTestCase):
     def setUp(self):
@@ -81,9 +83,43 @@ class StaffFormTests(BrowserTestCase):
         self.page.get_by_role("button", name="Close calendar").click()
         birth = self.page.locator("#member-date_of_birth")
         birth.fill((today + timedelta(days=1)).strftime("%d/%m/%Y"))
-        self.assertEqual(birth.evaluate("input => input.validationMessage"), "The date cannot be in the future.")
+        self.see(self.page.get_by_text("The date cannot be in the future."))
         self.proceed()
         self.see_step("Personal Details")
+
+    def test_dates_are_checked_while_they_are_entered(self):
+        self.visit("web_member_create")
+        self.fill_personal_details("700000202")
+        problem = self.page.locator(".date-field-problem")
+        birth = self.page.locator("#member-date_of_birth")
+        birth.press_sequentially("31/02/20")
+        expect(problem).to_have_text("")
+        birth.press_sequentially("00")
+        expect(problem).to_have_text("Enter a valid date (DD/MM/YYYY).")
+        birth.fill("01/01/2000")
+        expect(problem).to_have_text("")
+        self.proceed()
+        self.see_step("Church Information")
+        self.page.locator("#member-bahasha_number").fill("1002")
+        self.choose("member-is_baptized", "Yes")
+        baptism = self.page.locator("#member-baptism_date")
+        baptism.fill("31/12/1999")
+        expect(problem).to_have_text(BEFORE_BIRTH)
+        self.snap("date-problem")
+        self.proceed()
+        self.see_step("Church Information")
+        baptism.fill("05/05/2005")
+        expect(problem).to_have_text("")
+        self.page.get_by_role("button", name="Back").click()
+        birth.fill("01/01/2010")
+        self.proceed()
+        self.see_step("Church Information")
+        self.see(self.page.get_by_text(BEFORE_BIRTH))
+        expect(self.page.get_by_text(BEFORE_BIRTH)).to_have_count(1)
+        baptism.fill("05/05/2015")
+        expect(self.page.get_by_text(BEFORE_BIRTH)).to_have_count(0)
+        self.proceed()
+        self.see_step("Education and Work")
 
     def test_member_is_added_with_church_groups_and_education(self):
         for name in ("Tehama", "Vijana"):

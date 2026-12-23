@@ -111,3 +111,26 @@ class RegistrationWizardTests(BrowserTestCase):
         if folder := os.getenv("SCREENSHOT_DIR"):
             self.page.wait_for_function("document.getAnimations().every(item => item.playState !== 'running')")
             self.page.screenshot(path=f"{folder}/registration.png", full_page=True)
+
+    def test_dates_are_checked_while_they_are_entered(self):
+        self.page.locator("#id_date_of_birth").fill("01/01/2000")
+        self.reach_church_step()
+        self.choose("church", "Test Church 1")
+        baptized = self.page.locator(".reg-field", has=self.page.locator("[name=is_baptized]"))
+        baptized.get_by_text("Yes").click()
+        baptism = self.page.locator("#id_baptism_date")
+        problem = self.page.locator(".reg-field", has=baptism).locator(".date-field-problem")
+        baptism.fill("31/12/1999")
+        expect(problem).to_have_text("The date cannot be before the date of birth.")
+        if folder := os.getenv("SCREENSHOT_DIR"):
+            self.page.wait_for_function("document.getAnimations().every(item => item.playState !== 'running')")
+            self.page.screenshot(path=f"{folder}/registration-date.png", full_page=True)
+        self.proceed()
+        self.see_step("Church information")
+        self.page.get_by_role("button", name="Back").click()
+        self.page.locator("#id_date_of_birth").fill("01/01/1990")
+        self.proceed()
+        self.see_step("Church information")
+        expect(problem).to_have_text("")
+        self.proceed()
+        self.see_step(EDUCATION)

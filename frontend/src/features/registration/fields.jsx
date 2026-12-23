@@ -2,6 +2,7 @@ import React from "react";
 import {
     DateControl, FileControl, PasswordControl, SelectControl, SwitchControl, TextControl, TextareaControl, TileControl,
 } from "./controls";
+import { AFTER_BIRTH } from "../../shared/forms/memberDates";
 import { EducationControl, SkillsControl } from "./educationControls";
 import { GroupsControl } from "./groupsControl";
 
@@ -56,6 +57,8 @@ function fieldState(definition, spec, context) {
     const emptyJumuiya = name === "jumuiya" && options.length < 2;
     return {
         id, messages, hidden, options, onClear: () => context.answer(name, ""), kind: controlKind(definition, options),
+        birthDate: AFTER_BIRTH.has(name) ? context.answers.date_of_birth : undefined,
+        onDate: (value) => context.changeDate(name, value),
         initial: initialChoice(name, options, context.config),
         props: { id, name, required: spec.required, disabled: hidden || emptyJumuiya, ...ariaProps(id, messages) },
     };

@@ -5,6 +5,7 @@ import {sections} from "./memberFields";
 import {DateField} from "../../shared/ui/dateField";
 import {clearChoiceError, focusInvalidChoice} from "../../shared/forms/choiceValidation";
 import {educationSpec, isClearable} from "../../shared/forms/memberOptions";
+import {AFTER_BIRTH, withoutStaleDateErrors} from "../../shared/forms/memberDates";
 import {staffRequest} from "../../shared/api/staffRequest";
 import {GroupChoices, KeptGroups, groupsAfterAnswer} from "./groupChoices";
 import {checkSections, memberPayload, sectionWithErrors, sendMember} from "./memberSubmission";
@@ -41,7 +42,7 @@ function Choice({spec, value, onChange, ...props}) {
     </select>;
 }
 
-function Field({definition: [name, label, sw], spec, value, messages, onChange}) {
+function Field({definition: [name, label, sw], spec, value, messages, birthDate, onChange}) {
     const [show, setShow] = useState(false);
     const id = "member-" + name;
     const props = {id, name, required: spec.required, disabled: spec.disabled,
@@ -56,7 +57,7 @@ function Field({definition: [name, label, sw], spec, value, messages, onChange})
             {spec.kind === "select" ? <Choice {...props} spec={spec} value={value} onChange={onChange} />
                 : spec.kind === "multiple" ? <GroupChoices {...props} choices={spec.choices} value={value} onChange={onChange} />
                 : spec.kind === "textarea" ? <textarea {...props} rows={3} maxLength={spec.max_length ?? undefined} value={value} onChange={event => onChange(event.target.value)} />
-                : spec.kind === "date" ? <DateField {...props} label={label} value={value ?? ""} onChange={onChange} pastOnly />
+                : spec.kind === "date" ? <DateField {...props} label={label} value={value ?? ""} onChange={onChange} pastOnly birthDate={birthDate} />
                 : <div className={spec.kind === "password" ? "member-password" : undefined}>
                     <input {...props} type={name === "phone_number" ? "tel" : show ? "text" : spec.kind} value={value}
                         maxLength={spec.max_length ?? undefined}
@@ -112,6 +113,7 @@ export function MemberEditor({config, url, submitUrl, edit}) {
             else if (value !== "true" && DETAIL_FOR[name]) next[DETAIL_FOR[name]] = "";
             return next;
         });
+        setErrors(previous => withoutStaleDateErrors(previous, name));
         if (name === "church") loadOptions(value);
     }
 
@@ -206,7 +208,8 @@ export function MemberEditor({config, url, submitUrl, edit}) {
                         if (!fields[name] || (status && values[status] !== "true" && !errors[name])) return null;
                         const dependent = CHURCH_CHOICES.has(name);
                         return <Field key={dependent ? name + revision : name} definition={definition} spec={spec}
-                            value={values[name]} messages={errors[name]} onChange={value => update(name, value)} />;
+                            value={values[name]} messages={errors[name]}
+                            birthDate={AFTER_BIRTH.has(name) ? values.date_of_birth : undefined} onChange={value => update(name, value)} />;
                     })}
                 </div>
             </fieldset>

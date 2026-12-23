@@ -1,6 +1,6 @@
 import React from "react";
 import {FileSearch, Printer, RotateCcw} from "lucide-react";
-import {date, FieldSelect, filters, Table, tzs} from "./reportUI";
+import {date, FieldSelect, Table, tzs} from "./reportUI";
 
 function choice(items, empty) {
     return [["", empty], ...items.map(item => [String(item.id), item.label])];
@@ -13,7 +13,7 @@ function Progress({value}) {
         <div className="progress-track" aria-hidden="true"><div className="progress-bar" style={{width: width + "%"}} /></div></>;
 }
 
-function ReportFilters({data, mode}) {
+function ReportFilters({data, mode, filters}) {
     const summary = mode === "summary";
     const name = mode === "statement" ? "member" : "week";
     return <form className="card report-filter-card no-print" method="get" aria-label="Report filters">
@@ -80,7 +80,7 @@ function Weekly({data}) {
     </>;
 }
 
-function reportContext(data, session) {
+function reportContext(data, session, filters) {
     const parts = [];
     const church = session.workspace?.name ?? data.churches.find(item => String(item.id) === filters.get("church"))?.label;
     if (church) parts.push(church);
@@ -91,9 +91,10 @@ function reportContext(data, session) {
     return parts.join(" · ");
 }
 
-export function Report({data, mode, title, session}) {
+export function Report({data, mode, title, session, search}) {
+    const filters = new URLSearchParams(search);
     const printable = mode === "summary" || Boolean(data.member || data.week);
-    const context = mode === "summary" ? reportContext(data, session) : "";
+    const context = mode === "summary" ? reportContext(data, session, filters) : "";
     return <section className="report-page reporting-print" aria-labelledby="report-title">
         <header className="report-page-header">
             <div><h1 id="report-title" className="staff-member-title">{title}</h1>{context && <p>{context}</p>}</div>
@@ -101,7 +102,7 @@ export function Report({data, mode, title, session}) {
                 <Printer aria-hidden="true" /> {mode === "statement" ? "Print Statement" : "Print Report"}
             </button>
         </header>
-        <ReportFilters data={data} mode={mode} />
+        <ReportFilters data={data} mode={mode} filters={filters} />
         {mode === "summary" ? <Summary data={data} /> : mode === "statement" ? <Statement data={data} /> : <Weekly data={data} />}
     </section>;
 }

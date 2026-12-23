@@ -1,28 +1,12 @@
 import React, {useEffect, useState} from "react";
-import {createRoot} from "react-dom/client";
 import {Check, ChevronLeft, ChevronRight, Clock, Download, Eye, FileUp, ListFilter, Plus,
     Search, SquarePen, UserCheck, UsersRound, UserX, X} from "lucide-react";
-import {StaffShell} from "../../layouts/shell";
+import {staffRequest} from "../../shared/api/staffRequest";
 import {ApplicationCode} from "./applicationCode";
 
-const root = document.getElementById("staff-root");
-const queue = root.dataset.mode === "approvals";
-const page = queue
-    ? {key: "web_member_approvals", title: "Member Approvals", icon: "user-check"}
-    : {key: "web_members", title: "Members / Washarika", icon: "contact-round"};
 const dateFormat = new Intl.DateTimeFormat("en-TZ", {
     dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Dar_es_Salaam",
 });
-
-async function api(url, options) {
-    const response = await fetch(url, options);
-    if (response.status === 401) window.location.assign(root.dataset.loginUrl);
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-        throw new Error(typeof data.detail === "string" ? data.detail : "The request could not be completed.");
-    }
-    return data;
-}
 
 function ActionLink({href, icon: Icon, title, caption, primary}) {
     return <a href={href} className={primary ? "btn-primary" : "btn-secondary"}>
@@ -99,7 +83,7 @@ function Pager({data}) {
     </nav>;
 }
 
-function MemberTable({data, busy, onReview}) {
+function MemberTable({data, busy, onReview, queue}) {
     const columns = queue ? ["Member", "Phone", "Church", "Submitted", "Actions"]
         : ["Member", "Bahasha No.", "Church / Jumuiya", "Approval", "Account", "Actions"];
     return <section className="card list-table-card" aria-label={queue ? "Pending member approvals" : "Member records"}>
@@ -146,25 +130,21 @@ function MemberTable({data, busy, onReview}) {
     </section>;
 }
 
-function Members() {
-    const [session, setSession] = useState(null);
+export function Members({config, search}) {
+    const queue = config.mode === "approvals";
     const [data, setData] = useState(null);
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
     const [busy, setBusy] = useState(false);
     const [attempt, setAttempt] = useState(0);
-    const dataUrl = root.dataset.directoryUrl + window.location.search;
+    const dataUrl = config.directoryUrl + search;
 
     useEffect(() => {
         const controller = new AbortController();
         const options = {signal: controller.signal};
-        Promise.all([api(root.dataset.sessionUrl, options), api(dataUrl, options)])
-            .then(([identity, records]) => {
-                if (!controller.signal.aborted) {
-                    setSession(identity);
-                    setData(records);
-                }
-            }).catch(failure => {if (!controller.signal.aborted) setError(failure.message);});
+        staffRequest(dataUrl, options)
+            .then(records => {if (!controller.signal.aborted) setData(records);})
+            .catch(failure => {if (!controller.signal.aborted) setError(failure.message);});
         return () => controller.abort();
     }, [attempt, dataUrl]);
 
@@ -174,7 +154,7 @@ function Members() {
         setError("");
         setNotice("");
         try {
-            const result = await api(member.review_url, {
+            const result = await staffRequest(member.review_url, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -184,7 +164,7 @@ function Members() {
             });
             setNotice(`${member.name}: ${result.approval_status.toLowerCase()}.`);
             try {
-                setData(await api(dataUrl));
+                setData(await staffRequest(dataUrl));
             } catch {
                 setError("Decision saved. Reload the list to see the latest records.");
                 setData(null);
@@ -196,7 +176,7 @@ function Members() {
         }
     }
 
-    const body = <>
+    return <>
         {notice && <div className="flash-message success" role="status">{notice}</div>}
         {error && <div className="staff-bootstrap" role="alert">
             <span>{error}</span><button type="button" className="btn-secondary" onClick={() => {setError(""); setAttempt(attempt + 1);}}>Reload list</button>
@@ -207,10 +187,7 @@ function Members() {
                     <p>{data.count} awaiting review</p></div>
                 <ActionLink href={data.links.directory} icon={UsersRound} title="All Members" caption="Washarika wote" />
             </div> : <DirectoryControls data={data} />}
-            <MemberTable data={data} busy={busy} onReview={review} />
+            <MemberTable data={data} busy={busy} onReview={review} queue={queue} />
         </> : !error && <div className="staff-bootstrap" role="status">Loading washarika&hellip;</div>}
     </>;
-    return session ? <StaffShell session={session} page={page}>{body}</StaffShell> : <main>{body}</main>;
 }
-
-createRoot(root).render(<Members />);

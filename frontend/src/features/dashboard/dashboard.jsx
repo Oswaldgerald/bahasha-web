@@ -1,14 +1,10 @@
 import React, {useEffect, useState} from "react";
-import {createRoot} from "react-dom/client";
 import {
     ArrowRight, ArrowUpRight, CalendarCheck2, CalendarClock, CalendarRange,
     ChartNoAxesCombined, Clock, FileSpreadsheet, HandCoins, Landmark, Plus,
     UserCheck, UsersRound,
 } from "lucide-react";
-import {StaffShell} from "../../layouts/shell";
 
-const page = {key: "dashboard", title: "Dashboard", icon: "layout-dashboard"};
-const root = document.getElementById("staff-root");
 const numbers = new Intl.NumberFormat("en-TZ", {maximumFractionDigits: 2});
 const dates = new Intl.DateTimeFormat("en-TZ", {
     dateStyle: "medium", timeZone: "Africa/Dar_es_Salaam",
@@ -164,16 +160,15 @@ async function readApi(url, signal) {
     return response.json();
 }
 
-function LoadFailure({error, retry}) {
+function LoadFailure({error, retry, loginUrl}) {
     return <div className="staff-bootstrap" role="alert">
         <h2>{error.status === 403 ? "Dashboard access denied" : "Couldn't load the dashboard"}</h2>
         {error.status !== 403 && <button className="btn-secondary" type="button" onClick={retry}>Try again</button>}
-        <a href={root.dataset.loginUrl}>Back to sign in</a>
+        <a href={loginUrl}>Back to sign in</a>
     </div>;
 }
 
-function Dashboard() {
-    const [session, setSession] = useState(null);
+export function Dashboard({config, session}) {
     const [data, setData] = useState(null);
     const [error, setError] = useState(null);
     const [attempt, setAttempt] = useState(0);
@@ -181,24 +176,20 @@ function Dashboard() {
     useEffect(() => {
         const controller = new AbortController();
         const {signal} = controller;
-        Promise.all([
-            readApi(root.dataset.sessionUrl, signal).then(value => {if (!signal.aborted) setSession(value);}),
-            readApi(root.dataset.dashboardUrl, signal),
-        ]).then(([, value]) => {
+        readApi(config.dashboardUrl, signal).then(value => {
             if (!signal.aborted) setData(value);
         }).catch(failure => {
             if (signal.aborted) return;
-            if (failure.status === 401) window.location.assign(root.dataset.loginUrl);
+            if (failure.status === 401) window.location.assign(config.loginUrl);
             else setError(failure);
         });
         return () => controller.abort();
-    }, [attempt]);
+    }, [attempt, config]);
 
-    const pending = error ? <LoadFailure error={error} retry={() => {setError(null); setAttempt(attempt + 1);}} />
+    const pending = error ? <LoadFailure error={error} loginUrl={config.loginUrl}
+        retry={() => {setError(null); setAttempt(attempt + 1);}} />
         : <div className="staff-bootstrap" role="status">Loading dashboard&hellip;</div>;
-    if (!session) return <main>{pending}</main>;
-    return <StaffShell session={session} page={page}>
-        {data ? <div className="dashboard-overview">
+    return data ? <div className="dashboard-overview">
             <div className="overview-toolbar">
                 <div><h1>Workspace overview</h1><p>{session.workspace?.name ?? (session.capabilities.system_admin ? "All churches" : "Church workspace")}</p></div>
                 <div className="dashboard-actions">
@@ -216,8 +207,5 @@ function Dashboard() {
             <Metrics data={data} session={session} />
             <CategoryPerformance data={data} session={session} />
             <RecentActivity data={data} session={session} />
-        </div> : pending}
-    </StaffShell>;
+        </div> : pending;
 }
-
-createRoot(root).render(<Dashboard />);

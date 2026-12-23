@@ -1,25 +1,15 @@
 import React, {useEffect, useState} from "react";
-import {createRoot} from "react-dom/client";
 import {ChevronLeft, ChevronRight, KeyRound, ListFilter, MailPlus, Plus, SquarePen, UserCheck, UserX} from "lucide-react";
 import {AccountEditor} from "./accountFields";
 import {csrfToken, staffRequest} from "../../shared/api/staffRequest";
-import {StaffShell} from "../../layouts/shell";
 
-const root = document.getElementById("staff-root");
-const {mode, pageTitle, sessionUrl, url, submitUrl} = root.dataset;
-const filters = new URLSearchParams(window.location.search);
-const dataUrl = url + (mode === "directory" ? window.location.search : "");
-const profile = ["profile", "password"].includes(mode);
-const page = {key: profile ? "web_profile" : "web_users", title: pageTitle,
-    icon: mode === "password" ? "key-round" : profile ? "user-round" : "shield-check"};
-
-function pageLink(page) {
-    const params = new URLSearchParams(filters);
-    params.set("page", page);
-    return "?" + params;
-}
-
-function Directory({data, refresh}) {
+function Directory({data, refresh, search}) {
+    const filters = new URLSearchParams(search);
+    function pageLink(page) {
+        const params = new URLSearchParams(filters);
+        params.set("page", page);
+        return "?" + params;
+    }
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState(null);
     const actions = [
@@ -99,13 +89,14 @@ function Directory({data, refresh}) {
     </div>;
 }
 
-function Accounts() {
-    const [state, setState] = useState(null);
+export function Accounts({config: {mode, pageTitle, url, submitUrl}, search, refreshSession}) {
+    const dataUrl = url + (mode === "directory" ? search : "");
+    const [data, setData] = useState(null);
     const [error, setError] = useState("");
     const [attempt, setAttempt] = useState(0);
     async function load(options) {
-        const [session, data] = await Promise.all([staffRequest(sessionUrl, options), staffRequest(dataUrl, options)]);
-        if (!options?.signal?.aborted) setState({session, data});
+        const result = await staffRequest(dataUrl, options);
+        if (!options?.signal?.aborted) setData(result);
     }
     useEffect(() => {
         const controller = new AbortController();
@@ -113,16 +104,13 @@ function Accounts() {
             if (!controller.signal.aborted) setError(failure.message);
         });
         return () => controller.abort();
-    }, [attempt]);
-    if (!state) return <main className="staff-bootstrap" role={error ? "alert" : "status"}>
+    }, [attempt, dataUrl]);
+    if (!data) return <div className="staff-bootstrap" role={error ? "alert" : "status"}>
         {error || "Loading…"} {error && <button type="button" className="btn-secondary" onClick={() => {
             setError(""); setAttempt(attempt + 1);
         }}>Retry</button>}
-    </main>;
-    return <StaffShell session={state.session} page={page}>
-        {mode === "directory" ? <Directory data={state.data} refresh={load} />
-            : <AccountEditor data={state.data} submitUrl={submitUrl} mode={mode} title={pageTitle} refresh={load} />}
-    </StaffShell>;
+    </div>;
+    return mode === "directory" ? <Directory data={data} refresh={load} search={search} />
+        : <AccountEditor data={data} submitUrl={submitUrl} mode={mode} title={pageTitle}
+            refresh={() => Promise.all([load(), refreshSession()])} />;
 }
-
-createRoot(root).render(<Accounts />);

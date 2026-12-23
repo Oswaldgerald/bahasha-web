@@ -1,11 +1,10 @@
 {% extends "staff/react.html" %}
 {% load static %}
 {% block screen_assets %}
-    <link rel="stylesheet" href="{% static 'css/dashboard-overview.css' %}">
-    <script src="{% static 'frontend/dashboard.js' %}" defer></script>
+    <link rel="stylesheet" data-staff-style href="{% static 'css/dashboard-overview.css' %}">
 {% endblock %}
 {% block screen_mount %}
-<div id="staff-root" data-page-title="Dashboard"
+<div id="staff-root" data-screen="dashboard" data-page-title="Dashboard" data-page-icon="{{ current_page.icon }}"
     data-session-url="{% url 'web-api-v1:session' %}"
     data-dashboard-url="{% url 'web-api-v1:dashboard' %}"
     data-login-url="{% url 'login' %}?next={% url 'web_dashboard' %}">

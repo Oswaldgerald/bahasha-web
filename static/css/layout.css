@@ -158,6 +158,7 @@
 }
 
 .sidebar a:hover,
+.sidebar a[data-pending],
 .sidebar-action:hover {
     background: rgba(255, 255, 255, 0.14);
 }

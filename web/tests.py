@@ -187,18 +187,23 @@ class CurrentPageHeaderTests(TestCase):
 
     def test_topbar_reflects_the_current_page(self):
         pages = [
-            ("web_dashboard", "Dashboard"),
-            ("web_categories", "Contribution Categories"),
-            ("web_contributions", "Contributions"),
-            ("web_excel_uploads", "Contribution Uploads"),
-            ("web_profile", "My Profile"),
+            ("web_dashboard", "Dashboard", "dashboard"),
+            ("web_members", "Members", "members"),
+            ("web_member_create", "Add Member", "memberScreen"),
+            ("web_church_groups", "Church Groups", "configuration"),
+            ("web_categories", "Contribution Categories", "finance"),
+            ("web_contributions", "Contributions", "contributionScreen"),
+            ("web_excel_uploads", "Contribution Uploads", "contributionScreen"),
+            ("web_profile", "My Profile", "accounts"),
         ]
 
-        for route_name, title in pages:
+        for route_name, title, screen in pages:
             with self.subTest(route_name=route_name):
                 response = self.client.get(reverse(route_name))
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, f'data-page-title="{title}"')
+                self.assertContains(response, f'data-screen="{screen}"')
+                self.assertContains(response, "frontend/staff")
 
     def test_report_pages_use_the_shared_report_interface(self):
         report_pages = [
@@ -211,7 +216,8 @@ class CurrentPageHeaderTests(TestCase):
             with self.subTest(route_name=route_name):
                 response = self.client.get(reverse(route_name))
                 self.assertEqual(response.status_code, 200)
-                self.assertContains(response, "frontend/reporting")
+                self.assertContains(response, "frontend/staff")
+                self.assertContains(response, 'data-screen="reporting"')
                 self.assertContains(response, reverse(f"web-api-v1:{endpoint}"))
 
 

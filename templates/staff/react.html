@@ -11,8 +11,11 @@
     <link rel="stylesheet" href="{% static 'css/tables.css' %}">
     <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
     <link rel="stylesheet" href="{% static 'css/staff.css' %}">
+    <link rel="stylesheet" href="{% static 'vendor/choices/choices.min.css' %}">
     {% block screen_assets %}{% endblock %}
-    <link rel="stylesheet" href="{% static 'css/date-field.css' %}">
+    <link rel="stylesheet" id="staff-style-boundary" href="{% static 'css/date-field.css' %}">
+    <script src="{% static 'vendor/choices/choices.min.js' %}" defer></script>
+    <script src="{% static 'frontend/staff.js' %}" defer></script>
 </head>
 <body>
     {% block screen_mount %}{% endblock %}

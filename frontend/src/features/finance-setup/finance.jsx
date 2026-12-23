@@ -1,31 +1,23 @@
 import React, {useEffect, useRef, useState} from "react";
-import {createRoot} from "react-dom/client";
 import {BadgeDollarSign, Building2, CalendarPlus, ChevronLeft, ChevronRight, CircleCheck, Gift,
     HandHeart, HeartHandshake, Landmark, ListFilter, LockKeyhole, Plus, Save, Scale, SquarePen,
     Tractor, UsersRound} from "lucide-react";
 import {BusyIcon} from "../../shared/ui/crossLoader";
-import {StaffShell} from "../../layouts/shell";
 import {DateField} from "../../shared/ui/dateField";
 import {clearChoiceError, focusInvalidChoice} from "../../shared/forms/choiceValidation";
 import {csrfToken, staffRequest} from "../../shared/api/staffRequest";
 
-const root = document.getElementById("staff-root");
-const {kind, pageTitle, sessionUrl, url, submitUrl, generate} = root.dataset;
-const generating = generate === "true";
 const screens = {
-    categories: ["web_categories", "tags", "Aina za sadaka", "Add Category",
+    categories: ["Aina za sadaka", "Add Category",
         [["frequency", "Frequency"], ["order", "Display order"], ["suggested", "Suggested (TZS)"], ["rules", "Mobile Card"]]],
-    "financial-years": ["web_financial_years", "calendar-cog", "Miaka ya fedha", "Add Financial Year",
+    "financial-years": ["Miaka ya fedha", "Add Financial Year",
         [["start", "Start date"], ["end", "End date"]]],
-    weeks: ["web_contribution_weeks", "calendar-days", "Wiki za sadaka", "Add Week",
+    weeks: ["Wiki za sadaka", "Add Week",
         [["year", "Financial year"], ["date", "Sunday date"], ["closed", "Collection"]]],
-    "annual-targets": ["web_annual_targets", "target", "Ahadi za mwaka", "Add Annual Target",
+    "annual-targets": ["Ahadi za mwaka", "Add Annual Target",
         [["year", "Year"], ["category", "Category"], ["target", "Target"], ["contributed", "Contributed"],
             ["remaining", "Remaining"], ["completion", "Completion"]]],
 };
-const [key, icon, translation, add, columns] = screens[kind];
-const filters = new URLSearchParams(window.location.search);
-const dataUrl = url + window.location.search;
 const money = new Intl.NumberFormat("en-TZ", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const dateFormat = new Intl.DateTimeFormat("en-TZ", {dateStyle: "medium", timeZone: "Africa/Dar_es_Salaam"});
 const labels = {
@@ -74,13 +66,14 @@ function cell(row, name) {
     return d[name] ?? "—";
 }
 
-function pageHref(page) {
-    const params = new URLSearchParams(filters);
-    params.set("page", page);
-    return "?" + params;
-}
-
-function Directory({data, workspace, refresh}) {
+function Directory({data, workspace, refresh, kind, pageTitle, search}) {
+    const [translation, add, columns] = screens[kind];
+    const filters = new URLSearchParams(search);
+    function pageHref(page) {
+        const params = new URLSearchParams(filters);
+        params.set("page", page);
+        return "?" + params;
+    }
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState(null);
     const showStatus = kind !== "annual-targets";
@@ -193,7 +186,9 @@ function FinanceField({name, field, value, errors, update}) {
     </div>;
 }
 
-function Editor({data}) {
+function Editor({data, config: {kind, pageTitle, url, submitUrl, generate}}) {
+    const [translation] = screens[kind];
+    const generating = generate === "true";
     const [config, setConfig] = useState(data);
     const [values, setValues] = useState(() => Object.fromEntries(Object.entries(data.fields).map(([name, field]) => [name, field.value])));
     const [errors, setErrors] = useState({});
@@ -293,25 +288,24 @@ function Editor({data}) {
     </form>;
 }
 
-function Finance() {
-    const [state, setState] = useState(null);
+export function Finance({config, search, session}) {
+    const {kind, pageTitle, url, submitUrl} = config;
+    const dataUrl = url + search;
+    const [data, setData] = useState(null);
     const [error, setError] = useState("");
     const [attempt, setAttempt] = useState(0);
     async function load(options) {
-        const [session, data] = await Promise.all([staffRequest(sessionUrl, options), staffRequest(dataUrl, options)]);
-        if (!options?.signal?.aborted) setState({session, data});
+        const result = await staffRequest(dataUrl, options);
+        if (!options?.signal?.aborted) setData(result);
     }
     useEffect(() => {
         const controller = new AbortController();
         load({signal: controller.signal}).catch(failure => {if (!controller.signal.aborted) setError(failure.message);});
         return () => controller.abort();
-    }, [attempt]);
-    if (!state) return <main className="staff-bootstrap" role={error ? "alert" : "status"}>
+    }, [attempt, dataUrl]);
+    if (!data) return <div className="staff-bootstrap" role={error ? "alert" : "status"}>
         {error || "Loading…"} {error && <button className="btn-secondary" onClick={() => {setError(""); setAttempt(attempt + 1);}}>Retry</button>}
-    </main>;
-    return <StaffShell session={state.session} page={{key, icon, title: pageTitle}}>
-        {submitUrl ? <Editor data={state.data} /> : <Directory data={state.data} workspace={state.session.workspace} refresh={load} />}
-    </StaffShell>;
+    </div>;
+    return submitUrl ? <Editor data={data} config={config} />
+        : <Directory {...{data, kind, pageTitle, search}} workspace={session.workspace} refresh={load} />;
 }
-
-createRoot(root).render(<Finance />);

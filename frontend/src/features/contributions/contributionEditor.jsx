@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from "react";
-import {FileCheck, FileSpreadsheet, FolderOpen, Save, ScanLine, X} from "lucide-react";
+import {FileCheck, FileSpreadsheet, FolderOpen, HandCoins, LockKeyhole, Save, ScanLine, X} from "lucide-react";
 import {BusyIcon} from "../../shared/ui/crossLoader";
 import {csrfToken, staffRequest} from "../../shared/api/staffRequest";
 import {DateField} from "../../shared/ui/dateField";
@@ -12,7 +12,12 @@ const labels = {
     status: ["Status", "Hali"], remarks: ["Remarks", "Maelezo"],
 };
 
-function SearchSelect({field, initial, onChange, ...props}) {
+const pickLabels = {
+    church: "Select church", member: "Select member", financial_year: "Select financial year",
+    contribution_week: "Select contribution week", category: "Select category",
+};
+
+function SearchSelect({field, initial, onChange, emptyLabel, ...props}) {
     const ref = useRef(null);
     useEffect(() => {
         if (!window.Choices) return;
@@ -21,7 +26,7 @@ function SearchSelect({field, initial, onChange, ...props}) {
         return () => select.destroy();
     }, [props.id]);
     return <select ref={ref} defaultValue={initial} {...props} onChange={event => onChange(event.target.value)}>
-        {field.choices.map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+        {field.choices.map(([key, label]) => <option value={key} key={key}>{key === "" && emptyLabel ? emptyLabel : label}</option>)}
     </select>;
 }
 
@@ -29,15 +34,19 @@ function Errors({items, id}) {
     return items?.length ? <ul className="errorlist" id={id}>{items.map((item, i) => <li key={i}>{item}</li>)}</ul> : null;
 }
 
-export function ContributionField({name, field, value, onChange, errors}) {
+export function ContributionField({name, field, value, onChange, errors, entry = false}) {
     const [label, sw] = labels[name];
     const id = "contribution-" + name;
     const props = {id, name, required: field.required, "aria-invalid": Boolean(errors?.length),
         "aria-describedby": errors?.length ? id + "-errors" : undefined};
     return <div className={`form-field${name === "remarks" ? " form-field-wide" : ""}`}>
         <label id={id + "-label"} htmlFor={id}>{label} <small className="field-translation" lang="sw">{sw}</small></label>
-        {field.disabled ? <input id={id} readOnly value={field.choices.find(([key]) => key === value)?.[1] ?? "Not assigned"} />
-            : field.kind === "select" ? <SearchSelect {...props} field={field} initial={value} onChange={onChange} />
+        {field.disabled ? <div className={entry ? "contribution-readonly" : undefined}>
+            <input id={id} readOnly value={field.choices.find(([key]) => key === value)?.[1] ?? "Not assigned"} />
+            {entry && <LockKeyhole aria-hidden="true" />}
+        </div>
+            : field.kind === "select" ? <SearchSelect {...props} field={field} initial={value} onChange={onChange}
+                emptyLabel={entry ? pickLabels[name] : undefined} />
             : field.kind === "textarea" ? <textarea {...props} rows={3} value={value} onChange={event => onChange(event.target.value)} />
             : field.kind === "date" ? <DateField {...props} label={label} value={value ?? ""} onChange={onChange} />
             : <input {...props} type={field.kind} value={value} step={name === "amount" ? "0.01" : undefined}
@@ -83,6 +92,7 @@ function WorkbookPicker({file, onFile, errors, busy}) {
 }
 
 const dependents = ["member", "financial_year", "contribution_week", "category", "selected_category"];
+const memberFields = ["church", "member", "financial_year", "contribution_week"];
 export function ContributionEditor({data, url, submit, mode}) {
     const upload = mode === "upload";
     const [config, setConfig] = useState(data);
@@ -138,26 +148,44 @@ export function ContributionEditor({data, url, submit, mode}) {
         } finally {setBusy(false);}
     }
 
+    function renderField([name, spec]) {
+        return <ContributionField key={dependents.includes(name) ? name + revision : name} name={name}
+            field={spec} value={values[name]} onChange={value => update(name, value)} errors={errors[name]} entry={!upload} />;
+    }
+
+    const fields = Object.entries(config.fields).filter(([name]) => name !== "file");
+    const EntryIcon = upload ? FileSpreadsheet : HandCoins;
+
     return <>
-        <section className="card standard-form-card contribution-entry-card">
-            <div className="workspace-panel-heading"><div>
-                <h2>{upload ? "Upload Contribution File" : mode === "edit" ? "Edit Contribution" : "Record Contribution"}</h2>
+        <section className="card standard-form-card contribution-entry-card" aria-labelledby="contribution-entry-title">
+            <header className="form-section-header contribution-entry-heading">
+                <span className="form-section-icon"><EntryIcon aria-hidden="true" /></span>
+                <div>
+                <h1 id="contribution-entry-title">{upload ? "Upload Contribution File" : mode === "edit" ? "Edit Contribution" : "Record Contribution"}</h1>
                 <p lang="sw">{upload ? "Pakia faili la sadaka" : "Sadaka ya msharika"}</p>
-            </div></div>
+                </div>
+            </header>
             <form className="standard-form" onSubmit={save}>
                 {Object.keys(errors).length > 0 && <div role="alert" tabIndex={-1} ref={summary}>
                     {errors.__all__ ? <Errors items={errors.__all__} /> : "Review the fields marked below."}
                 </div>}
                 {optionsError && <div role="alert">{optionsError} <button type="button" className="btn-secondary"
                     onClick={() => loadOptions(values.church, values.financial_year)}>Retry</button></div>}
-                <fieldset className="member-editor-fields" disabled={busy || loading}>
-                    <div className="form-grid">{Object.entries(config.fields).filter(([name]) => name !== "file").map(([name, spec]) =>
-                        <ContributionField key={dependents.includes(name) ? name + revision : name} name={name}
-                            field={spec} value={values[name]} onChange={value => update(name, value)} errors={errors[name]} />)}
-                        {upload && <WorkbookPicker file={file} onFile={setFile} busy={busy} errors={errors.file} />}
+                {upload ? <fieldset className="member-editor-fields" disabled={busy || loading}>
+                    <div className="form-grid">{fields.map(renderField)}
+                        <WorkbookPicker file={file} onFile={setFile} busy={busy} errors={errors.file} />
                     </div>
-                </fieldset>
-                <div className="form-actions contribution-upload-actions">
+                </fieldset> : <>
+                    <fieldset className="member-editor-fields contribution-entry-group" disabled={busy || loading}>
+                        <legend>Member and period <small lang="sw">Msharika na kipindi</small></legend>
+                        <div className="form-grid">{fields.filter(([name]) => memberFields.includes(name)).map(renderField)}</div>
+                    </fieldset>
+                    <fieldset className="member-editor-fields contribution-entry-group" disabled={busy || loading}>
+                        <legend>Payment details <small lang="sw">Taarifa za sadaka</small></legend>
+                        <div className="form-grid">{fields.filter(([name]) => !memberFields.includes(name)).map(renderField)}</div>
+                    </fieldset>
+                </>}
+                <div className="form-actions contribution-upload-actions contribution-entry-actions">
                     <a className="btn-secondary" href={config.cancel_url}>Cancel · Ghairi</a>
                     <button className="btn-primary" type="submit" disabled={busy || loading || Boolean(optionsError) || upload && !file}>
                         <BusyIcon busy={busy} icon={upload ? ScanLine : Save} />

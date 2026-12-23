@@ -1,22 +1,17 @@
 import React, {useEffect, useRef, useState} from "react";
-import {createRoot} from "react-dom/client";
 import {Check, ChevronDown, ChevronLeft, ChevronRight, ListFilter, LockKeyhole, Plus, Save, SquarePen} from "lucide-react";
 import {BusyIcon} from "../../shared/ui/crossLoader";
-import {StaffShell} from "../../layouts/shell";
 import {clearChoiceError, focusInvalidChoice} from "../../shared/forms/choiceValidation";
 import {csrfToken, staffRequest} from "../../shared/api/staffRequest";
 
-const root = document.getElementById("staff-root");
-const {kind, pageTitle, sessionUrl, url, submitUrl} = root.dataset;
 const screens = {
-    church: {key: "web_churches", icon: "landmark", sw: "Mipangilio ya kanisa", item: "Church", add: "Add Church",
+    church: {sw: "Mipangilio ya kanisa", item: "Church", add: "Add Church",
         fields: [["parish", "Parish"], ["district", "District"], ["location", "Location"]]},
-    group: {key: "web_church_groups", icon: "music", sw: "Vikundi vya kanisa", item: "Group", add: "Add Group",
+    group: {sw: "Vikundi vya kanisa", item: "Group", add: "Add Group",
         fields: [["kind", "Type"], ["church", "Church"], ["members", "Members"]]},
-    jumuiya: {key: "web_jumuiya", icon: "users-round", sw: "Jumuiya za kanisa", item: "Jumuiya", add: "Add Jumuiya",
+    jumuiya: {sw: "Jumuiya za kanisa", item: "Jumuiya", add: "Add Jumuiya",
         fields: [["church", "Church"], ["leader", "Leader"]]},
 };
-const screen = screens[kind];
 const translations = {
     church: ["Church", "Kanisa"], church_code: ["Church code", "Msimbo wa kanisa"],
     church_name: ["Church name", "Jina la kanisa"], parish: ["Parish", "Usharika"],
@@ -51,7 +46,7 @@ function SearchSelect({choices, initial, searchable = false, ...props}) {
 }
 
 async function submitConfig(url, payload) {
-    return memberRequest(url, {method: "POST",
+    return staffRequest(url, {method: "POST",
         headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken()},
         body: JSON.stringify(payload)});
 }
@@ -104,7 +99,7 @@ function Pagination({data, params}) {
     </nav>;
 }
 
-function Directory({data, session, params}) {
+function Directory({data, session, params, screen, pageTitle}) {
     const columns = screen.fields.filter(([key]) => key !== "church" || !session.workspace);
     const filtered = ["q", "kind", "status"].some(key => params.get(key));
     return <div className="config-directory">
@@ -152,7 +147,7 @@ function Directory({data, session, params}) {
     </div>;
 }
 
-function Editor({data}) {
+function Editor({data, submitUrl, pageTitle, screen}) {
     const [busy, setBusy] = useState(false);
     const [errors, setErrors] = useState({});
     const errorSummary = useRef(null);
@@ -213,26 +208,23 @@ function Editor({data}) {
     </form>;
 }
 
-const params = new URLSearchParams(window.location.search);
-function Configuration() {
-    const [state, setState] = useState(null);
+export function Configuration({config: {kind, pageTitle, url, submitUrl}, search, session}) {
+    const screen = screens[kind];
+    const [data, setData] = useState(null);
     const [error, setError] = useState("");
     const [attempt, setAttempt] = useState(0);
     useEffect(() => {
         const controller = new AbortController();
         const options = {signal: controller.signal};
-        Promise.all([staffRequest(sessionUrl, options), staffRequest(url + (submitUrl ? "" : window.location.search), options)])
-            .then(([session, data]) => {if (!controller.signal.aborted) setState({session, data});})
+        staffRequest(url + (submitUrl ? "" : search), options)
+            .then(result => {if (!controller.signal.aborted) setData(result);})
             .catch(failure => {if (!controller.signal.aborted) setError(failure.message);});
         return () => controller.abort();
-    }, [attempt]);
-    if (!state) return <main className="staff-bootstrap" role={error ? "alert" : "status"}>
+    }, [attempt, url, submitUrl, search]);
+    if (!data) return <div className="staff-bootstrap" role={error ? "alert" : "status"}>
         {error || "Loading…"}
         {error && <button type="button" className="btn-secondary" onClick={() => {setError(""); setAttempt(attempt + 1);}}>Retry</button>}
-    </main>;
-    return <StaffShell session={state.session} page={{key: screen.key, icon: screen.icon, title: pageTitle}}>
-        {submitUrl ? <Editor data={state.data} /> : <Directory {...state} params={params} />}
-    </StaffShell>;
+    </div>;
+    return submitUrl ? <Editor data={data} {...{submitUrl, pageTitle, screen}} />
+        : <Directory {...{data, session, screen, pageTitle}} params={new URLSearchParams(search)} />;
 }
-
-createRoot(root).render(<Configuration />);

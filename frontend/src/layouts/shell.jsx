@@ -1,18 +1,17 @@
 import React, {useEffect, useRef, useState} from "react";
 import {
     Bell, CalendarCog, CalendarDays, CalendarRange, ChartNoAxesCombined,
-    ChevronDown, Church, ContactRound, HandCoins, KeyRound, Landmark,
+    CalendarCheck2, ChevronDown, Church, ContactRound, FileSpreadsheet, FileUp, HandCoins, KeyRound, Landmark,
     LayoutDashboard, LogOut, Menu, Music, PanelLeftClose, PanelLeftOpen,
     ReceiptText, ScrollText, Settings, ShieldCheck, Tags, Target,
     UserCheck, UserRound, UsersRound,
 } from "lucide-react";
 
-const flash = Array.from(document.querySelector("#staff-messages")?.content.children ?? []);
-
 const icons = {
-    bell: Bell, "calendar-cog": CalendarCog, "calendar-days": CalendarDays,
+    bell: Bell, "calendar-check-2": CalendarCheck2, "calendar-cog": CalendarCog, "calendar-days": CalendarDays,
     "calendar-range": CalendarRange, "chart-no-axes-combined": ChartNoAxesCombined,
-    "contact-round": ContactRound, "hand-coins": HandCoins, landmark: Landmark,
+    "contact-round": ContactRound, "file-spreadsheet": FileSpreadsheet, "file-up": FileUp,
+    "hand-coins": HandCoins, landmark: Landmark,
     "layout-dashboard": LayoutDashboard, music: Music, "receipt-text": ReceiptText,
     "scroll-text": ScrollText, settings: Settings, "shield-check": ShieldCheck,
     tags: Tags, target: Target, "user-check": UserCheck, "users-round": UsersRound,
@@ -96,7 +95,7 @@ function AccountMenu({user, urls}) {
     </div>;
 }
 
-export function StaffShell({session, page, children}) {
+export function StaffShell({session, page, flash, pendingUrl, navigate, main, children}) {
     const [drawer, setDrawer] = useState(false);
     const [mobile, setMobile] = useState(() => window.matchMedia("(max-width: 760px)").matches);
     const [collapsed, setCollapsed] = useState(() => readPreference("bahasha-sidebar-collapsed", false));
@@ -106,7 +105,7 @@ export function StaffShell({session, page, children}) {
     });
     const toggle = useRef(null);
     const close = useRef(null);
-    const PageIcon = icons[page.icon];
+    const PageIcon = icons[page.icon] ?? Landmark;
 
     function dismissDrawer() {
         setDrawer(false);
@@ -174,7 +173,15 @@ export function StaffShell({session, page, children}) {
                                 const Icon = icons[link.icon];
                                 const current = link.key === page.key;
                                 return <a key={link.key} href={link.href} aria-label={link.label} data-label={link.label}
-                                    className={current ? "active" : undefined} aria-current={current ? "page" : undefined}>
+                                    className={current ? "active" : undefined} aria-current={current ? "page" : undefined}
+                                    data-pending={pendingUrl === link.href || undefined}
+                                    onClick={event => {
+                                        if (link.key === "admin:index" || event.button !== 0 || event.metaKey ||
+                                            event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
+                                        event.preventDefault();
+                                        if (drawer) dismissDrawer();
+                                        navigate(link.href);
+                                    }}>
                                     <Icon aria-hidden="true" />
                                     {link.caption ? <span className="nav-label nav-label-bilingual">
                                         <strong>{link.label}</strong><small lang="sw">{link.caption}</small>
@@ -203,11 +210,11 @@ export function StaffShell({session, page, children}) {
                 <AccountMenu user={session.user} urls={session.urls} />
             </header>
             {flash.length > 0 && <div className="flash-stack" role="status">
-                {flash.map((message, index) => <div key={index} className={`flash-message ${message.dataset.tags || "info"}`}>
-                    {message.textContent}
+                {flash.map(({tags, text}, index) => <div key={index} className={`flash-message ${tags || "info"}`}>
+                    {text}
                 </div>)}
             </div>}
-            <main className="page-content">{children}</main>
+            <main className="page-content" ref={main} tabIndex={-1} aria-busy={Boolean(pendingUrl)}>{children}</main>
             <footer className="site-footer">
                 <div className="footer-brand">
                     <span className="footer-mark"><Church aria-hidden="true" /></span>

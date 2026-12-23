@@ -4,7 +4,7 @@ export function csrfToken() {
 
 export async function staffRequest(url, options) {
     const response = await fetch(url, options);
-    if (response.status === 401) {
+    if (response.status === 401 && !options?.signal?.aborted) {
         window.location.assign(document.getElementById("staff-root").dataset.loginUrl);
     }
     const result = await response.json().catch(() => ({}));

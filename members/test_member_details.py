@@ -58,6 +58,24 @@ class MemberStepCheckTests(MemberDetailsTestCase):
 
 
 class ChurchGroupChoiceTests(MemberDetailsTestCase):
+    def test_unanswered_questions_are_empty_without_an_unknown_choice(self):
+        self.client.force_login(self.admin)
+        form = self.client.get(reverse("web-api-v1:member_edit_options", args=[self.member.pk])).json()
+        for name in ("is_baptized", "is_confirmed", "volunteer_interest"):
+            with self.subTest(name=name):
+                self.assertEqual(form["fields"][name]["value"], "")
+                self.assertEqual([key for key, _ in form["fields"][name]["choices"]], ["", "true", "false"])
+
+    def test_registration_ignores_groups_without_a_volunteering_yes(self):
+        group = ChurchGroup.objects.create(church=self.church, name="Tehama")
+        response = self.client.post(reverse("web_member_registration_create"), {
+            "full_name": "Quiet Applicant", "phone_country_code": "255", "phone_number": "700200010",
+            "username": "quiet-applicant", "password": "synthetic-Pass-2026",
+            "password_confirmation": "synthetic-Pass-2026", "church_groups": [group.pk],
+        })
+        self.assertEqual(response.status_code, 201)
+        self.assertFalse(Member.objects.get(user__username="quiet-applicant").church_groups.exists())
+
     def test_saved_volunteer_answer_is_shown_to_staff(self):
         Member.objects.filter(pk=self.member.pk).update(volunteer_interest=True)
         self.client.force_login(self.admin)
@@ -77,6 +95,7 @@ class ChurchGroupChoiceTests(MemberDetailsTestCase):
             "full_name": "New Applicant", "phone_country_code": "255", "phone_number": "700200009",
             "username": "new-applicant", "password": "synthetic-Pass-2026",
             "password_confirmation": "synthetic-Pass-2026", "church_groups": [group.pk],
+            "volunteer_interest": "true",
         })
         self.assertEqual(response.status_code, 201)
         applicant = Member.objects.get(user__username="new-applicant")

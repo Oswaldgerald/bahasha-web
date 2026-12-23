@@ -28,6 +28,15 @@ PROFILE_FIELDS = (
 )
 
 
+class OptionalYesNoField(forms.NullBooleanField):
+    """Offer only Yes and No, leaving an unanswered question empty."""
+
+    def __init__(self, *args, **kwargs):
+        """Replace the default Unknown choice with an empty one."""
+        super().__init__(*args, **kwargs)
+        self.widget.choices = [("", "Select / Chagua"), ("true", "Yes / Ndiyo"), ("false", "No / Hapana")]
+
+
 class ChurchGroupChoiceField(forms.ModelMultipleChoiceField):
     """Display group type and indicate existing inactive memberships."""
 
@@ -82,8 +91,8 @@ class MemberBaseForm(forms.Form):
     )
     demographics = forms.CharField(widget=forms.Textarea, required=False)
     date_of_birth = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
-    is_baptized = forms.NullBooleanField(required=False)
-    is_confirmed = forms.NullBooleanField(required=False)
+    is_baptized = OptionalYesNoField(required=False)
+    is_confirmed = OptionalYesNoField(required=False)
     birthplace = forms.CharField(max_length=120, required=False)
     baptism_date = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
     confirmation_date = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
@@ -91,7 +100,7 @@ class MemberBaseForm(forms.Form):
     workplace = forms.CharField(max_length=120, required=False)
     education = forms.CharField(max_length=120, required=False)
     professional_skills = forms.CharField(max_length=255, required=False)
-    volunteer_interest = forms.NullBooleanField(required=False)
+    volunteer_interest = OptionalYesNoField(required=False)
     residence_area = forms.CharField(max_length=120, required=False)
     residence_neighborhood = forms.CharField(max_length=120, required=False)
     residence_street = forms.CharField(max_length=120, required=False)
@@ -340,12 +349,6 @@ class MemberRegistrationForm(MemberCreateForm):
             })
         self.fields["church"].empty_label = "Choose a church / Chagua kanisa"
         self.fields["jumuiya"].empty_label = "Choose Jumuiya / Chagua jumuiya"
-        for name in ("is_baptized", "is_confirmed", "volunteer_interest"):
-            self.fields[name].widget.choices = [
-                ("unknown", "Not specified / Haijabainishwa"),
-                ("true", "Yes / Ndiyo"),
-                ("false", "No / Hapana"),
-            ]
         church_ids = list(self.fields["church"].queryset.values_list("pk", flat=True)[:2])
         self.has_active_church = bool(church_ids)
         if len(church_ids) == 1:
@@ -363,8 +366,10 @@ class MemberRegistrationForm(MemberCreateForm):
         return picture
 
     def clean(self):
-        """Validate confirmation and password similarity to the applicant."""
+        """Validate the password and ignore groups without a volunteering Yes."""
         cleaned = super().clean()
+        if not cleaned.get("volunteer_interest"):
+            cleaned["church_groups"] = ChurchGroup.objects.none()
         password = cleaned.get("password")
         confirmation = cleaned.get("password_confirmation")
         if password and confirmation and password != confirmation:

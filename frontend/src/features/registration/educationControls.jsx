@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Check, Plus } from "lucide-react";
 import { EDUCATION_LEVELS, joinEntries, splitEntries, toggled } from "../../shared/forms/memberOptions";
+import { ClearButton } from "./controls";
 import { SKILLS } from "./steps";
 
 const OTHER_LIMIT = 120;
@@ -22,10 +23,13 @@ export function EducationControl({ state, initialValue = "" }) {
     const [selected, setSelected] = useState(initialValue);
     const levels = initialValue && !EDUCATION_LEVELS.some(([value]) => value === initialValue)
         ? [...EDUCATION_LEVELS, [initialValue, "Iliyohifadhiwa"]] : EDUCATION_LEVELS;
-    return <div className="reg-tiles" role="radiogroup" aria-labelledby={state.id + "-label"} data-count={levels.length}>
-        {levels.map((level, index) => <EducationTile key={level[0]} level={level} state={state}
-            selected={selected} onSelect={setSelected} first={index === 0} />)}
-    </div>;
+    return <>
+        <div className="reg-tiles" role="radiogroup" aria-labelledby={state.id + "-label"} data-count={levels.length}>
+            {levels.map((level, index) => <EducationTile key={level[0]} level={level} state={state}
+                selected={selected} onSelect={setSelected} first={index === 0} />)}
+        </div>
+        <ClearButton visible={Boolean(selected)} onClear={() => setSelected("")} />
+    </>;
 }
 
 function Chip({ option, active, onToggle }) {

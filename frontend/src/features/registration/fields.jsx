@@ -34,8 +34,8 @@ function controlKind(definition, options) {
     return SEARCHABLE.has(definition.name) || real.length > TILE_LIMIT ? "select" : "tiles";
 }
 
-function isHidden({ condition }, answers, messages) {
-    return Boolean(condition && answers[condition] !== "true" && messages.length === 0);
+function isHidden({ condition }, answers) {
+    return Boolean(condition && answers[condition] !== "true");
 }
 
 function initialChoice(name, options, config) {
@@ -50,12 +50,12 @@ function ariaProps(id, messages) {
 function fieldState(definition, spec, context) {
     const { name } = definition;
     const messages = context.errors[name] || [];
-    const hidden = isHidden(definition, context.answers, messages);
+    const hidden = isHidden(definition, context.answers);
     const options = choiceOptions(name, context);
     const id = "id_" + name;
     const emptyJumuiya = name === "jumuiya" && options.length < 2;
     return {
-        id, messages, hidden, options, kind: controlKind(definition, options),
+        id, messages, hidden, options, onClear: () => context.answer(name, ""), kind: controlKind(definition, options),
         initial: initialChoice(name, options, context.config),
         props: { id, name, required: spec.required, disabled: hidden || emptyJumuiya, ...ariaProps(id, messages) },
     };

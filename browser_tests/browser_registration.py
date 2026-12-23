@@ -1,5 +1,7 @@
 """Smoke-test the public registration wizard."""
 
+import os
+
 from django.urls import reverse
 from playwright.sync_api import expect
 
@@ -92,9 +94,20 @@ class RegistrationWizardTests(BrowserTestCase):
     def test_group_choices_follow_the_church(self):
         self.reach_church_step()
         self.choose("church", "Test Church 1")
-        self.page.get_by_role("button", name="Tehama 1").click()
+        group = self.page.get_by_role("button", name="Tehama 1")
+        expect(group).to_be_hidden()
+        interest = self.page.locator(".reg-field", has=self.page.locator("[name=volunteer_interest]"))
+        interest.get_by_text("Yes").click()
+        group.click()
+        interest.get_by_role("button", name="Clear").click()
+        expect(group).to_be_hidden()
+        expect(self.page.locator("input[name=church_groups]")).to_be_disabled()
+        interest.get_by_text("Yes").click()
         chosen = self.page.locator("input[name=church_groups]")
         expect(chosen).to_have_count(1)
         self.choose("church", "Test Church 2")
         expect(chosen).to_have_count(0)
         self.see(self.page.get_by_role("button", name="Tehama 2"))
+        if folder := os.getenv("SCREENSHOT_DIR"):
+            self.page.wait_for_function("document.getAnimations().every(item => item.playState !== 'running')")
+            self.page.screenshot(path=f"{folder}/registration.png", full_page=True)

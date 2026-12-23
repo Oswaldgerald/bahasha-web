@@ -9,7 +9,7 @@ import { useRipple } from "./ripple";
 import { MembershipLookup } from "./membershipLookup";
 
 const LAST_STEP = STEPS.length - 1;
-const DETAIL_FOR = { is_baptized: "baptism_date", is_confirmed: "confirmation_date" };
+const DETAIL_FOR = { is_baptized: "baptism_date", is_confirmed: "confirmation_date", volunteer_interest: "church_groups" };
 
 function withoutKey(key) {
     return (errors) => Object.fromEntries(Object.entries(errors).filter(([name]) => name !== key));
@@ -97,16 +97,19 @@ function Registration({ config }) {
         sendRegistration(config, data).then(applyOutcome).catch(handleFailure);
     }
 
+    function answer(name, value) {
+        const detail = DETAIL_FOR[name];
+        if (!detail) return;
+        setAnswers((previous) => ({ ...previous, [name]: value }));
+        setErrors(withoutKey(detail));
+    }
+
     function change({ target }) {
         if (target.name === "church") {
             setChurch(target.value);
             setErrors(withoutKey("jumuiya"));
         }
-        const detail = DETAIL_FOR[target.name];
-        if (detail) {
-            setAnswers((previous) => ({ ...previous, [target.name]: target.value }));
-            setErrors(withoutKey(detail));
-        }
+        answer(target.name, target.value);
         if (target.validity?.valid) target.closest(".choices")?.removeAttribute("aria-invalid");
     }
 
@@ -117,7 +120,7 @@ function Registration({ config }) {
             goTo(current + 1);
         },
     };
-    const context = { config, answers, errors, church };
+    const context = { config, answers, errors, church, answer };
     const state = { current, direction, notice, busy, skips };
     const tabs = config.signedIn ? [["existing", "Existing Member", ContactRound]]
         : [["new", "New Registration", UserPlus], ["existing", "Existing Member", ContactRound]];

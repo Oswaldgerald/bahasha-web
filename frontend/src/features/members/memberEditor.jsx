@@ -4,12 +4,12 @@ import {BusyIcon} from "../../shared/ui/crossLoader";
 import {sections} from "./memberFields";
 import {DateField} from "../../shared/ui/dateField";
 import {clearChoiceError, focusInvalidChoice} from "../../shared/forms/choiceValidation";
-import {educationSpec} from "../../shared/forms/memberOptions";
+import {educationSpec, isClearable} from "../../shared/forms/memberOptions";
 import {staffRequest} from "../../shared/api/staffRequest";
-import {GroupChoices} from "./groupChoices";
+import {GroupChoices, KeptGroups, groupsAfterAnswer} from "./groupChoices";
 import {checkSections, memberPayload, sectionWithErrors, sendMember} from "./memberSubmission";
 
-const CONDITIONS = {baptism_date: "is_baptized", confirmation_date: "is_confirmed"};
+const CONDITIONS = {baptism_date: "is_baptized", confirmation_date: "is_confirmed", church_groups: "volunteer_interest"};
 const DETAIL_FOR = Object.fromEntries(Object.entries(CONDITIONS).map(([detail, answer]) => [answer, detail]));
 const WIDE_KINDS = new Set(["multiple", "textarea"]);
 const CHURCH_CHOICES = new Set(["jumuiya", "church_groups"]);
@@ -26,6 +26,7 @@ function Choice({spec, value, onChange, ...props}) {
         if (!window.Choices || spec.disabled) return;
         const widget = new window.Choices(select, {
             allowHTML: false, shouldSort: false, searchEnabled: spec.choices.length > 5,
+            removeItemButton: isClearable(spec.required, spec.choices),
             itemSelectText: "", searchPlaceholderValue: "Search / Tafuta", noResultsText: "No matches / Hakuna matokeo",
             labelId: props.id + "-label",
         });
@@ -107,7 +108,8 @@ export function MemberEditor({config, url, submitUrl, edit}) {
         setValues(previous => {
             const next = {...previous, [name]: value};
             if (name === "church") Object.assign(next, {jumuiya: "", church_groups: []});
-            if (value !== "true" && DETAIL_FOR[name]) next[DETAIL_FOR[name]] = "";
+            if (name === "volunteer_interest") next.church_groups = groupsAfterAnswer(value, fields, previous);
+            else if (value !== "true" && DETAIL_FOR[name]) next[DETAIL_FOR[name]] = "";
             return next;
         });
         if (name === "church") loadOptions(value);
@@ -201,13 +203,14 @@ export function MemberEditor({config, url, submitUrl, edit}) {
                         const [name] = definition;
                         const status = CONDITIONS[name];
                         const spec = name === "education" ? educationSpec(fields[name]) : fields[name];
-                        if (!fields[name] || (status && values[status] !== "true" && !values[name] && !errors[name])) return null;
+                        if (!fields[name] || (status && values[status] !== "true" && !errors[name])) return null;
                         const dependent = CHURCH_CHOICES.has(name);
                         return <Field key={dependent ? name + revision : name} definition={definition} spec={spec}
                             value={values[name]} messages={errors[name]} onChange={value => update(name, value)} />;
                     })}
                 </div>
             </fieldset>
+            {step === 1 && values.volunteer_interest !== "true" && <KeptGroups choices={fields.church_groups.choices} value={values.church_groups} />}
             {step === 1 && <a href={config.groups_url}>Manage church groups <span lang="sw">· Simamia vikundi</span></a>}
         </section>
         <div className="member-form-actions">

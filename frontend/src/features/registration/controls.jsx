@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Camera, Eye, EyeOff } from "lucide-react";
+import { isClearable } from "../../shared/forms/memberOptions";
 import { DateField } from "../../shared/ui/dateField";
 
 const SEARCH_THRESHOLD = 5;
@@ -18,6 +19,7 @@ function SearchSelect({ options, initial, hint, ...props }) {
             allowHTML: false, shouldSort: false, itemSelectText: "",
             labelId: select.id + "-label",
             searchEnabled: options.length > SEARCH_THRESHOLD,
+            removeItemButton: isClearable(props.required, options),
             searchPlaceholderValue: hint || "Search / Tafuta", noResultsText: "No matches / Hakuna matokeo",
         });
         select.choicesInstance = choices;
@@ -67,21 +69,36 @@ function splitBilingual(text) {
     return { main, sw };
 }
 
-function Tile({ option, state, first }) {
+export function ClearButton({ visible, onClear }) {
+    if (!visible) return null;
+    return <button type="button" className="reg-clear" onClick={onClear}>Clear<span lang="sw"> · Futa</span></button>;
+}
+
+function Tile({ option, state, first, selected, onSelect }) {
     const [value, text] = option;
     const { main, sw } = splitBilingual(text);
     const { id, ...props } = state.props;
     return <label className="reg-tile reg-ripple">
-        <input type="radio" {...props} id={first ? id : undefined} value={value} defaultChecked={value === state.initial} />
+        <input type="radio" {...props} id={first ? id : undefined} value={value}
+            checked={value === selected} onChange={() => onSelect(value)} />
         <span className="reg-tile-text">{main}{sw && <small lang="sw">{sw}</small>}</span>
     </label>;
 }
 
 export function TileControl({ state }) {
+    const [selected, setSelected] = useState(state.initial ?? "");
     const options = state.options.filter(([value]) => value !== "");
-    return <div className="reg-tiles" role="radiogroup" aria-labelledby={state.id + "-label"} data-count={options.length}>
-        {options.map((option, index) => <Tile key={option[0]} option={option} state={state} first={index === 0} />)}
-    </div>;
+    function clear() {
+        setSelected("");
+        state.onClear();
+    }
+    return <>
+        <div className="reg-tiles" role="radiogroup" aria-labelledby={state.id + "-label"} data-count={options.length}>
+            {options.map((option, index) => <Tile key={option[0]} option={option} state={state} first={index === 0}
+                selected={selected} onSelect={setSelected} />)}
+        </div>
+        <ClearButton visible={Boolean(selected) && !state.props.required} onClear={clear} />
+    </>;
 }
 
 function PhotoPreview({ url }) {

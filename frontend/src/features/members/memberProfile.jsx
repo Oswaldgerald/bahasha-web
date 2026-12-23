@@ -6,6 +6,7 @@ const money = new Intl.NumberFormat("en-TZ", {minimumFractionDigits: 2, maximumF
 const dates = new Intl.DateTimeFormat("en-TZ", {dateStyle: "medium", timeZone: "Africa/Dar_es_Salaam"});
 const date = value => value ? dates.format(new Date(value)) : null;
 const answer = value => value == null ? "Not recorded" : value ? "Yes" : "No";
+const dateRow = (label, answered, value) => answered || value ? [[label, date(value)]] : [];
 const tzs = value => "TZS " + money.format(value);
 
 function Detail({title, sw, items, edit, children}) {
@@ -90,8 +91,8 @@ export function MemberProfile({member, refresh}) {
         </div>
         <Detail title="Church Information" sw="Usharika wa kanisa" edit={edit("church-membership")} items={[
             ["Church", member.church], ["Jumuiya", member.jumuiya || "Not assigned"],
-            ["Baptized", answer(p.is_baptized)], ["Baptism date", date(p.baptism_date)],
-            ["Confirmed", answer(p.is_confirmed)], ["Confirmation date", date(p.confirmation_date)],
+            ["Baptized", answer(p.is_baptized)], ...dateRow("Baptism date", p.is_baptized, p.baptism_date),
+            ["Confirmed", answer(p.is_confirmed)], ...dateRow("Confirmation date", p.is_confirmed, p.confirmation_date),
             ["Interested in volunteering", answer(p.volunteer_interest)], ["Demographics", member.demographics],
         ]}><div className="member-group-memberships"><h3>Church Groups</h3><div className="member-group-chips">
             {member.groups.length ? member.groups.map((group, i) => <span key={i} className="member-group-chip">{group}</span>) : "No groups assigned"}

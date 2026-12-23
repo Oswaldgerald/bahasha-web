@@ -681,3 +681,16 @@
         padding: 10px 12px;
     }
 }
+
+.reg-clear {
+    align-self: start;
+    background: none;
+    border: 0;
+    color: var(--reg-muted);
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    justify-self: start;
+    padding: 4px 0;
+    text-decoration: underline;
+}

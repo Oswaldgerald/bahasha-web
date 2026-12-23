@@ -2,6 +2,7 @@ import React, {useEffect, useRef, useState} from "react";
 import {Eye, EyeOff, KeyRound, Save, UserRound} from "lucide-react";
 import {BusyIcon} from "../../shared/ui/crossLoader";
 import {csrfToken, staffRequest} from "../../shared/api/staffRequest";
+import {isClearable} from "../../shared/forms/memberOptions";
 
 const labels = {
     full_name: ["Full name", "Jina kamili"], username: ["Username", "Jina la mtumiaji"],
@@ -23,7 +24,7 @@ function ChoicesField({spec, ...props}) {
     useEffect(() => {
         if (!window.Choices || spec.disabled) return;
         const control = new window.Choices(ref.current, {allowHTML: false, shouldSort: false,
-            removeItemButton: spec.kind === "multiple", itemSelectText: "",
+            removeItemButton: spec.kind === "multiple" || isClearable(spec.required, spec.choices), itemSelectText: "",
             searchPlaceholderValue: "Search / Tafuta", labelId: props.id + "-label"});
         return () => control.destroy();
     }, [props.id, spec.disabled, spec.kind]);

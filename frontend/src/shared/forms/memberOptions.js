@@ -8,7 +8,12 @@ export function educationSpec(spec) {
     const levels = EDUCATION_LEVELS.map(([value, sw]) => [value, `${value} / ${sw}`]);
     const known = !spec.value || EDUCATION_LEVELS.some(([value]) => value === spec.value);
     const saved = known ? [] : [[spec.value, spec.value]];
-    return {...spec, kind: "select", choices: [["", "Not specified / Haijabainishwa"], ...levels, ...saved]};
+    return {...spec, kind: "select", choices: [["", "Select education / Chagua elimu"], ...levels, ...saved]};
+}
+
+// Only an optional list with an empty choice can be cleared.
+export function isClearable(required, choices) {
+    return !required && choices.some(([value]) => value === "");
 }
 
 export function splitEntries(text, options) {

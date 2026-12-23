@@ -93,8 +93,10 @@ class StaffFormTests(BrowserTestCase):
         self.proceed()
         self.see_step("Church Information")
         self.page.locator("#member-bahasha_number").fill("BT-1")
-        self.page.get_by_role("checkbox", name="Tehama").check()
+        tehama = self.page.get_by_role("checkbox", name="Tehama")
+        expect(tehama).to_have_count(0)
         self.choose("member-volunteer_interest", "Yes")
+        tehama.check()
         self.snap("groups")
         self.assert_fits_viewport()
         self.proceed()
@@ -114,6 +116,52 @@ class StaffFormTests(BrowserTestCase):
         self.open(reverse("web_member_edit", args=[member.pk]) + "#church-membership")
         expect(self.page.get_by_role("checkbox", name="Tehama")).to_be_checked()
         expect(self.page.get_by_role("checkbox", name="Vijana")).not_to_be_checked()
+
+    def clear(self, field):
+        self.page.locator(".form-field", has=self.page.locator(f"#{field}")).locator(".choices__button").click()
+
+    def test_dependent_fields_follow_their_answers(self):
+        self.visit("web_member_create")
+        self.fill_personal_details("700000202")
+        self.proceed()
+        self.see_step("Church Information")
+        for question, detail in (("is_baptized", "baptism_date"), ("is_confirmed", "confirmation_date")):
+            answer, date = f"member-{question}", self.page.locator(f"#member-{detail}")
+            expect(date).to_have_count(0)
+            self.choose(answer, "Yes")
+            self.see(date)
+            self.choose(answer, "No")
+            expect(date).to_have_count(0)
+            self.choose(answer, "Yes")
+            self.see(date)
+            self.clear(answer)
+            expect(date).to_have_count(0)
+            expect(self.page.locator(f"#{answer}")).to_have_value("")
+        expect(self.page.get_by_text("Unknown")).to_have_count(0)
+        self.snap("skip-logic")
+
+    def test_saved_groups_survive_without_a_volunteering_yes(self):
+        group = ChurchGroup.objects.create(church=self.church, name="Tehama")
+        member = Member.objects.create(
+            user=create_staff(self.church, "MEMBER", "255700000204"), church=self.church,
+            bahasha_number="BT-3", approval_status="APPROVED",
+        )
+        member.church_groups.add(group)
+        self.sign_in(self.admin)
+        self.open(reverse("web_member_edit", args=[member.pk]) + "#church-membership")
+        self.see(self.page.get_by_text("This member stays in Tehama."))
+        self.snap("kept-groups")
+        self.choose("member-volunteer_interest", "Yes")
+        expect(self.page.get_by_role("checkbox", name="Tehama")).to_be_checked()
+        self.choose("member-volunteer_interest", "No")
+        for title in ("Education and Work", "Residence", "Login Details"):
+            self.proceed()
+            self.see_step(title)
+        self.page.get_by_role("button", name="Save Member").click()
+        self.page.wait_for_url("**" + reverse("web_member_detail", args=[member.pk]))
+        member.refresh_from_db()
+        self.assertIs(member.volunteer_interest, False)
+        self.assertQuerySetEqual(member.church_groups.all(), [group])
 
     def test_annual_target_explains_missing_setup(self):
         self.visit("web_annual_target_create")

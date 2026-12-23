@@ -46,7 +46,7 @@ class MemberServiceTests(TestCase):
         )
 
     def member_data(self, **overrides):
-        data = {
+        return {
             "username": "new-member",
             "full_name": "New Member",
             "phone_number": "255700100001",
@@ -60,9 +60,15 @@ class MemberServiceTests(TestCase):
             "church_groups": [self.choir],
             "demographics": "Adult",
             "approval_status": "PENDING",
-        }
-        data.update(overrides)
-        return data
+        } | overrides
+
+    def assert_login_state(self, member, approval_status, *, active):
+        """Check the saved member and user agree on approval and access."""
+        member.refresh_from_db()
+        member.user.refresh_from_db()
+        self.assertEqual(member.approval_status, approval_status)
+        self.assertIs(member.is_active, active)
+        self.assertIs(member.user.is_active, active)
 
     def test_create_member_rolls_back_user_when_member_is_invalid(self):
         with self.assertRaises(ValidationError):
@@ -89,19 +95,11 @@ class MemberServiceTests(TestCase):
         self.assertFalse(member.user.is_active)
 
         approve_member(member)
-        member.refresh_from_db()
-        member.user.refresh_from_db()
-        self.assertEqual(member.approval_status, "APPROVED")
-        self.assertTrue(member.is_active)
-        self.assertTrue(member.user.is_active)
+        self.assert_login_state(member, "APPROVED", active=True)
         self.assertIsNotNone(member.approved_at)
 
         reject_member(member)
-        member.refresh_from_db()
-        member.user.refresh_from_db()
-        self.assertEqual(member.approval_status, "REJECTED")
-        self.assertFalse(member.is_active)
-        self.assertFalse(member.user.is_active)
+        self.assert_login_state(member, "REJECTED", active=False)
         self.assertIsNone(member.approved_at)
 
 
@@ -140,7 +138,7 @@ class MemberFormTests(TestCase):
         )
 
     def form_data(self, **overrides):
-        data = {
+        return {
             "username": "form-member",
             "full_name": "Form Member",
             "phone_country_code": "255",
@@ -149,15 +147,19 @@ class MemberFormTests(TestCase):
             "password": "Strong-Test-Password-2026",
             "church": str(self.church.id),
             "jumuiya": str(self.jumuiya.id),
-            "bahasha_number": "form-b-001",
+            "bahasha_number": " 1001 ",
             "gender": "MALE",
             "marital_status": "SINGLE",
             "church_groups": [str(self.choir.id)],
             "demographics": "Youth",
             "approval_status": "APPROVED",
-        }
-        data.update(overrides)
-        return data
+        } | overrides
+
+    def save_new_member(self, files=None):
+        """Create a member through a form that must be valid."""
+        form = MemberCreateForm(self.form_data(), files, request_user=self.admin)
+        self.assertTrue(form.is_valid(), form.errors)
+        return form.save()
 
     @staticmethod
     def profile_picture():
@@ -210,9 +212,7 @@ class MemberFormTests(TestCase):
         self.assertIn("date_of_birth", form.errors)
 
     def test_edit_preserves_existing_inactive_group_but_rejects_new_inactive_group(self):
-        create = MemberCreateForm(self.form_data(), request_user=self.admin)
-        self.assertTrue(create.is_valid(), create.errors)
-        member = create.save()
+        member = self.save_new_member()
         self.choir.is_active = False
         self.choir.save()
         unavailable = ChurchGroup.objects.create(church=self.church, name="Retired team", is_active=False)
@@ -235,23 +235,15 @@ class MemberFormTests(TestCase):
         self.assertIn("jumuiya", form.errors)
 
     def test_create_form_normalizes_bahasha_number(self):
-        form = MemberCreateForm(self.form_data(), request_user=self.admin)
+        member = self.save_new_member()
 
-        self.assertTrue(form.is_valid(), form.errors)
-        member = form.save()
-        self.assertEqual(member.bahasha_number, "FORM-B-001")
+        self.assertEqual(member.bahasha_number, "1001")
         self.assertIsNotNone(member.approved_at)
         self.assertLessEqual(member.approved_at, timezone.now())
 
     def test_create_form_saves_photo_and_normalizes_phone_number(self):
-        form = MemberCreateForm(
-            self.form_data(),
-            {"profile_picture": self.profile_picture()},
-            request_user=self.admin,
-        )
+        member = self.save_new_member({"profile_picture": self.profile_picture()})
 
-        self.assertTrue(form.is_valid(), form.errors)
-        member = form.save()
         self.assertEqual(member.user.phone_number, "+255700100011")
         self.assertTrue(member.user.profile_picture.name.startswith("profile_pictures/"))
 
@@ -327,6 +319,30 @@ class MemberViewTests(TestCase):
         )
         self.client.force_login(self.admin)
 
+    def assert_phone_finds_own_record(self, phone):
+        response = self.client.post(reverse("member_registration_lookup"), {"phone_number": phone})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["number"], self.member.bahasha_number)
+
+    def assert_codes_rejected(self, payload, attempts):
+        """Submit the same bad code repeatedly and expect every try to fail."""
+        for _ in range(attempts):
+            self.assertEqual(self.client.post(reverse("member_application_verify"), payload).status_code, 400)
+
+    def assert_other_church_member_hidden(self, route):
+        self.assertEqual(self.client.get(reverse(route, args=[self.other_member.pk])).status_code, 404)
+
+    def create_directory_members(self, count):
+        for index in range(count):
+            user = User.objects.create_user(
+                username=f"test-directory-{index}", full_name="Same Name",
+                phone_number=f"255701200{index:03d}", role="MEMBER", church=self.church,
+            )
+            Member.objects.create(
+                user=user, church=self.church, bahasha_number=f"DIR-{index}",
+                approval_status="APPROVED", is_active=True,
+            )
+
     def test_registration_lookup_only_exposes_the_signed_in_members_record(self):
         url = reverse("member_registration_lookup")
         self.client.logout()
@@ -354,11 +370,8 @@ class MemberViewTests(TestCase):
         self.client.logout()
         self.assertEqual(self.client.post(url, {"phone_number": "0700100022"}).status_code, 401)
         self.client.force_login(self.member.user)
-        for phone in ("0700 100 022", "+255 700 100 022"):
-            with self.subTest(phone=phone):
-                response = self.client.post(url, {"phone_number": phone})
-                self.assertEqual(response.status_code, 200)
-                self.assertEqual(response.json()["number"], self.member.bahasha_number)
+        self.assert_phone_finds_own_record("0700 100 022")
+        self.assert_phone_finds_own_record("+255 700 100 022")
         self.assertEqual(self.client.post(url, {"phone_number": self.other_member.user.phone_number}).status_code, 404)
         self.assertEqual(self.client.post(url, {"phone_number": "invalid"}).status_code, 400)
         self.assertEqual(self.client.post(url, {
@@ -418,8 +431,7 @@ class MemberViewTests(TestCase):
         self.assertEqual(self.client.post(verify, payload).status_code, 400)
         ApplicationAccessCode.objects.filter(pk=record.pk).update(expires_at=timezone.now() + timedelta(minutes=5))
         wrong = str((int(code) + 1) % 10**12).zfill(12)
-        for _ in range(5):
-            self.assertEqual(self.client.post(verify, payload | {"code": wrong}).status_code, 400)
+        self.assert_codes_rejected(payload | {"code": wrong}, attempts=5)
         self.assertEqual(self.client.post(verify, payload).status_code, 400)
         record.refresh_from_db()
         self.assertEqual(record.attempts, 5)
@@ -451,15 +463,7 @@ class MemberViewTests(TestCase):
 
     def test_member_directory_filters_and_stable_pagination(self):
         url = reverse("web-api-v1:member_directory")
-        for index in range(25):
-            user = User.objects.create_user(
-                username=f"test-directory-{index}", full_name="Same Name",
-                phone_number=f"255701200{index:03d}", role="MEMBER", church=self.church,
-            )
-            Member.objects.create(
-                user=user, church=self.church, bahasha_number=f"DIR-{index}",
-                approval_status="APPROVED", is_active=True,
-            )
+        self.create_directory_members(25)
         first = self.client.get(url).json()
         second = self.client.get(url, {"page": 2}).json()
         self.assertEqual((first["count"], first["pages"], len(first["items"])), (26, 2, 25))
@@ -530,7 +534,7 @@ class MemberViewTests(TestCase):
         payload = {
             "username": "phase-two-member", "password": "Sample-Long-Password-542!",
             "full_name": "Phase Two Member", "phone_country_code": "255",
-            "phone_number": "715100055", "bahasha_number": "PHASE-002",
+            "phone_number": "715100055", "bahasha_number": "1002",
             "approval_status": "APPROVED", "church": str(self.other_church.pk),
             "church_groups": [str(self.group.pk)], "is_baptized": "true",
             "baptism_date": "2020-02-10",
@@ -569,8 +573,9 @@ class MemberViewTests(TestCase):
         self.assertTrue(member.user.check_password(payload["password"]))
 
     def test_member_profile_options_and_card_do_not_cross_churches(self):
-        for route in ("web-api-v1:member_profile", "web-api-v1:member_edit_options", "web_member_card"):
-            self.assertEqual(self.client.get(reverse(route, args=[self.other_member.pk])).status_code, 404)
+        self.assert_other_church_member_hidden("web-api-v1:member_profile")
+        self.assert_other_church_member_hidden("web-api-v1:member_edit_options")
+        self.assert_other_church_member_hidden("web_member_card")
         self.assertEqual(
             self.client.post(reverse("web-api-v1:member_update", args=[self.other_member.pk]), {}).status_code, 404,
         )
@@ -589,7 +594,7 @@ class MemberViewTests(TestCase):
             own_response.json(),
             {
                 "options": [{"value": self.jumuiya.id, "label": self.jumuiya.name}],
-                "groups": [{"value": self.group.id, "label": f"Other / Nyingine - {self.group.name}"}],
+                "groups": [{"value": self.group.id, "label": self.group.name}],
             },
         )
         self.assertEqual(other_response.json(), {"options": [], "groups": []})
@@ -658,22 +663,20 @@ class MemberRegistrationTests(TestCase):
         self.assertEqual(config["fixedChurch"], str(self.church.pk))
         self.assertEqual(config["communities"], {str(self.church.pk): [[str(local.pk), local.name]]})
 
-    def test_online_and_in_person_registrations_can_select_a_jumuiya(self):
+    def assert_registers_with_jumuiya(self, *, online, **extra):
+        """Register with a chosen Jumuiya and check what was saved."""
         local = Jumuiya.objects.create(church=self.church, name="St Monica")
-        for online in (False, True):
-            with self.subTest(online=online):
-                username = f"applicant-{online}"
-                payload = self.payload | {
-                    "jumuiya": local.pk, "username": username,
-                    "phone_number": "712300879" if online else self.payload["phone_number"],
-                }
-                if online:
-                    payload["participates_online_only"] = "on"
-                response = self.client.post(self.submit_url, payload)
-                self.assertEqual(response.status_code, 201, response.json())
-                member = Member.objects.get(user__username=username)
-                self.assertEqual(member.jumuiya, local)
-                self.assertEqual(member.participates_online_only, online)
+        response = self.client.post(self.submit_url, self.payload | {"jumuiya": local.pk} | extra)
+        self.assertEqual(response.status_code, 201, response.json())
+        member = Member.objects.get(user__username=self.payload["username"])
+        self.assertEqual(member.jumuiya, local)
+        self.assertEqual(member.participates_online_only, online)
+
+    def test_in_person_registration_can_select_a_jumuiya(self):
+        self.assert_registers_with_jumuiya(online=False)
+
+    def test_online_registration_can_select_a_jumuiya(self):
+        self.assert_registers_with_jumuiya(online=True, participates_online_only="on")
 
     def test_registration_rejects_jumuiya_from_another_church(self):
         self.inactive_church.is_active = True
@@ -715,7 +718,7 @@ class MemberRegistrationTests(TestCase):
         self.assertEqual(member.church, self.church)
         self.assertEqual(member.user.role, "MEMBER")
         self.assertEqual(member.approval_status, "PENDING")
-        self.assertTrue(member.bahasha_number.startswith("REG-"))
+        self.assertEqual(member.bahasha_number, "1")
         self.assertEqual(member.residence_area, "Kinondoni")
         self.assertEqual(member.gender, "FEMALE")
         self.assertEqual(member.marital_status, "MARRIED")

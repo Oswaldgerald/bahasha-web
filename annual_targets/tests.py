@@ -123,3 +123,33 @@ class MemberAnnualTargetTests(TestCase):
         self.member.user.save(update_fields=["role"])
         self.assertEqual(self.client.get(endpoint).status_code, 200)
         self.assertEqual(self.client.get(reverse("web-api-v1:finance_directory", args=["categories"])).status_code, 403)
+
+
+class MissingFinanceSetupTests(TestCase):
+    def setUp(self):
+        self.church = Church.objects.create(church_code="MISS-1", church_name="New Church")
+        self.url = reverse("web-api-v1:finance_create_form", args=["annual-targets"])
+
+    def missing_for(self, role):
+        user = User.objects.create_user(
+            username=role.lower(), full_name=role, phone_number="255700000009", role=role, church=self.church,
+        )
+        self.client.force_login(user)
+        return self.client.get(self.url).json()["missing"]
+
+    def test_administrator_is_linked_to_every_missing_record(self):
+        missing = self.missing_for("ADMIN")
+        self.assertEqual(missing["financial_year"]["url"], reverse("web_financial_year_create"))
+        self.assertEqual(missing["category"]["url"], reverse("web_category_create"))
+        self.assertEqual(missing["member"]["url"], reverse("web_member_create"))
+
+    def test_finance_officer_gets_links_only_to_permitted_pages(self):
+        missing = self.missing_for("FINANCE_OFFICER")
+        self.assertEqual(missing["financial_year"]["url"], reverse("web_financial_year_create"))
+        self.assertIsNone(missing["category"]["url"])
+
+    def test_existing_records_are_not_reported(self):
+        FinancialYear.objects.create(
+            church=self.church, year=2026, start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
+        )
+        self.assertNotIn("financial_year", self.missing_for("ADMIN"))

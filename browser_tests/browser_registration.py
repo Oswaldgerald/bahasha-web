@@ -1,8 +1,11 @@
 """Smoke-test the public registration wizard."""
 
+import os
+
 from django.urls import reverse
 from playwright.sync_api import expect
 
+from churches.models import ChurchGroup
 from jumuiya.models import Jumuiya
 from members.models import Member
 
@@ -17,6 +20,7 @@ class RegistrationWizardTests(BrowserTestCase):
         for index, name in ((1, "Amani"), (2, "Upendo")):
             church = create_church(index)
             Jumuiya.objects.create(church=church, name=name)
+            ChurchGroup.objects.create(church=church, name=f"Tehama {index}")
         self.open(reverse("member_registration"))
 
     def proceed(self):
@@ -86,3 +90,47 @@ class RegistrationWizardTests(BrowserTestCase):
         self.page.wait_for_url("**" + reverse("member_registration_complete"))
         member = Member.objects.get(user__username="neema.test")
         self.assertEqual((member.approval_status, member.jumuiya.name), ("PENDING", "Amani"))
+
+    def test_group_choices_follow_the_church(self):
+        self.reach_church_step()
+        self.choose("church", "Test Church 1")
+        group = self.page.get_by_role("button", name="Tehama 1")
+        expect(group).to_be_hidden()
+        interest = self.page.locator(".reg-field", has=self.page.locator("[name=volunteer_interest]"))
+        interest.get_by_text("Yes").click()
+        group.click()
+        interest.get_by_role("button", name="Clear").click()
+        expect(group).to_be_hidden()
+        expect(self.page.locator("input[name=church_groups]")).to_be_disabled()
+        interest.get_by_text("Yes").click()
+        chosen = self.page.locator("input[name=church_groups]")
+        expect(chosen).to_have_count(1)
+        self.choose("church", "Test Church 2")
+        expect(chosen).to_have_count(0)
+        self.see(self.page.get_by_role("button", name="Tehama 2"))
+        if folder := os.getenv("SCREENSHOT_DIR"):
+            self.page.wait_for_function("document.getAnimations().every(item => item.playState !== 'running')")
+            self.page.screenshot(path=f"{folder}/registration.png", full_page=True)
+
+    def test_dates_are_checked_while_they_are_entered(self):
+        self.page.locator("#id_date_of_birth").fill("01/01/2000")
+        self.reach_church_step()
+        self.choose("church", "Test Church 1")
+        baptized = self.page.locator(".reg-field", has=self.page.locator("[name=is_baptized]"))
+        baptized.get_by_text("Yes").click()
+        baptism = self.page.locator("#id_baptism_date")
+        problem = self.page.locator(".reg-field", has=baptism).locator(".date-field-problem")
+        baptism.fill("31/12/1999")
+        expect(problem).to_have_text("The date cannot be before the date of birth.")
+        if folder := os.getenv("SCREENSHOT_DIR"):
+            self.page.wait_for_function("document.getAnimations().every(item => item.playState !== 'running')")
+            self.page.screenshot(path=f"{folder}/registration-date.png", full_page=True)
+        self.proceed()
+        self.see_step("Church information")
+        self.page.get_by_role("button", name="Back").click()
+        self.page.locator("#id_date_of_birth").fill("01/01/1990")
+        self.proceed()
+        self.see_step("Church information")
+        expect(problem).to_have_text("")
+        self.proceed()
+        self.see_step(EDUCATION)

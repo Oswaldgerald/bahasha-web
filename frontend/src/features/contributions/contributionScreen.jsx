@@ -47,7 +47,7 @@ function Table({title, columns, data, rows, empty, parameter}) {
     </section>;
 }
 
-function Records({data, workspace, tabUrl}) {
+function Records({data, url, workspace, tabUrl}) {
     const [values, setValues] = useState(() => Object.fromEntries(Object.entries(data.fields).map(([key, field]) => [key, field.value])));
     const [weekSpec, setWeekSpec] = useState(data.fields.contribution_week);
     const [revision, setRevision] = useState(0);
@@ -175,7 +175,7 @@ export function ContributionScreen({config: {mode, url, submitUrl, workspace}, s
                 </a>)}
             </nav>
             <div className="workspace-panel contribution-react-panel">
-                {mode === "records" ? <Records {...{data, workspace, tabUrl}} /> : mode === "uploads" ? <UploadHistory data={data} scoped={Boolean(session.workspace)} />
+                {mode === "records" ? <Records {...{data, url, workspace, tabUrl}} /> : mode === "uploads" ? <UploadHistory data={data} scoped={Boolean(session.workspace)} />
                     : mode === "detail" ? <UploadDetail data={data} refresh={load} tabUrl={tabUrl} />
                     : <ContributionEditor data={data} url={url} submit={submitUrl} mode={mode} />}
             </div>

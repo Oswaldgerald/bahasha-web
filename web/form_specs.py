@@ -28,7 +28,7 @@ def form_spec(form, name, field):
     elif isinstance(widget, forms.Select):
         kind = "select"
         if isinstance(field, forms.NullBooleanField):
-            value = {True: "true", False: "false"}.get(value, "unknown")
+            value = {True: "true", False: "false"}.get(value, "")
     elif isinstance(widget, forms.Textarea):
         kind = "textarea"
     else:

@@ -1,9 +1,11 @@
 from io import BytesIO
 import re
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 from urllib.parse import urlsplit
 
 from PIL import Image
+from django.contrib.auth.hashers import MD5PasswordHasher
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
@@ -41,6 +43,51 @@ class SessionAuthenticationTests(TestCase):
         response = self.sign_in(
             {"username": "admin", "password": "wrong-password"},
         )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json(), {"error": "Invalid username or password."})
+
+    def create_applicant(self, approval_status):
+        church = Church.objects.create(church_code="LOGIN-001", church_name="Login Church")
+        user = User.objects.create_user(
+            username="applicant", password="strong-test-password", full_name="New Applicant",
+            phone_number="255700000003", role="MEMBER", church=church, is_active=False,
+        )
+        return Member.objects.create(
+            user=user, church=church, bahasha_number="REG-LOGIN", approval_status=approval_status, is_active=False,
+        )
+
+    def test_pending_member_with_correct_password_is_told_to_seek_approval(self):
+        self.create_applicant("PENDING")
+
+        response = self.sign_in({"username": " applicant ", "password": "strong-test-password"})
+
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("waiting for approval", response.json()["error"])
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_pending_member_with_wrong_password_gets_generic_error(self):
+        self.create_applicant("PENDING")
+
+        response = self.sign_in({"username": "applicant", "password": "wrong-password"})
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json(), {"error": "Invalid username or password."})
+
+    def test_failed_login_hashes_equally_for_pending_and_unknown_accounts(self):
+        self.create_applicant("PENDING")
+        counts = []
+        for username in ("applicant", "nobody"):
+            with patch.object(MD5PasswordHasher, "encode", autospec=True, side_effect=MD5PasswordHasher.encode) as encode:
+                self.sign_in({"username": username, "password": "wrong-password"})
+            counts.append(encode.call_count)
+
+        self.assertEqual(counts[0], counts[1])
+
+    def test_rejected_member_gets_generic_error(self):
+        self.create_applicant("REJECTED")
+
+        response = self.sign_in({"username": "applicant", "password": "strong-test-password"})
 
         self.assertEqual(response.status_code, 401)
         self.assertEqual(response.json(), {"error": "Invalid username or password."})

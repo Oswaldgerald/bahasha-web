@@ -399,7 +399,7 @@ state. A week remains missing until a posted contribution exists.
   "member": {
     "id": "08b768d8-454a-48f0-b8cc-1b17cbfd65ad",
     "full_name": "Amina Mushi",
-    "bahasha_number": "BHS-00412",
+    "bahasha_number": "412",
     "phone_number": "+255700000000",
     "photo_url": "/api/v1/me/photo",
     "church": {"id": "...", "name": "Bahasha Parish"},

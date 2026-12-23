@@ -1,6 +1,7 @@
 import React, {useEffect, useState} from "react";
 import {ChevronLeft, ChevronRight, KeyRound, ListFilter, MailPlus, Plus, SquarePen, UserCheck, UserX} from "lucide-react";
 import {AccountEditor} from "./accountFields";
+import {MemberDetails} from "./memberDetails";
 import {csrfToken, staffRequest} from "../../shared/api/staffRequest";
 
 function Directory({data, refresh, search}) {
@@ -112,5 +113,6 @@ export function Accounts({config: {mode, pageTitle, url, submitUrl}, search, ref
     </div>;
     return mode === "directory" ? <Directory data={data} refresh={load} search={search} />
         : <AccountEditor data={data} submitUrl={submitUrl} mode={mode} title={pageTitle}
+            details={data.details_url && <MemberDetails url={data.details_url} />}
             refresh={() => Promise.all([load(), refreshSession()])} />;
 }

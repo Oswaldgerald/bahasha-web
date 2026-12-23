@@ -16,6 +16,7 @@ from users.profile_pictures import validate_profile_picture
 from web.access import inherit_church_field
 
 from .models import Member
+from .bahasha_numbers import MAX_DIGITS, validate_new_number
 from .services import create_member, register_member, update_member
 
 
@@ -28,41 +29,22 @@ PROFILE_FIELDS = (
 )
 
 
+class OptionalYesNoField(forms.NullBooleanField):
+    """Offer only Yes and No, leaving an unanswered question empty."""
+
+    def __init__(self, *args, **kwargs):
+        """Replace the default Unknown choice with an empty one."""
+        super().__init__(*args, **kwargs)
+        self.widget.choices = [("", "Select / Chagua"), ("true", "Yes / Ndiyo"), ("false", "No / Hapana")]
+
+
 class ChurchGroupChoiceField(forms.ModelMultipleChoiceField):
     """Display group type and indicate existing inactive memberships."""
 
     def label_from_instance(self, group):
-        """Include the type in the searchable label."""
+        """Label a group by name, marking inactive ones."""
         suffix = "" if group.is_active else " (inactive)"
-        return f"{group.get_kind_display()} - {group.name}{suffix}"
-
-
-class MemberCsvUploadForm(forms.Form):
-    """Validate member CSV size, extension, and content type."""
-
-    file = forms.FileField(
-        label="Member CSV file",
-        widget=forms.FileInput(
-            attrs={
-                "accept": ".csv,text/csv",
-                "data-member-csv-input": "true",
-            }
-        ),
-        help_text=(
-            "UTF-8 CSV, up to 2 MB and 5,000 member rows. "
-            "Faili la CSV lenye hadi washarika 5,000."
-        ),
-    )
-
-    def clean_file(self):
-        """Reject missing, oversized, or non-CSV member files."""
-
-        uploaded_file = self.cleaned_data["file"]
-        if not uploaded_file.name.lower().endswith(".csv"):
-            raise forms.ValidationError("Upload a file with the .csv extension.")
-        if uploaded_file.size > 2 * 1024 * 1024:
-            raise forms.ValidationError("The CSV file must not exceed 2 MB.")
-        return uploaded_file
+        return f"{group.name}{suffix}"
 
 
 class MemberBaseForm(forms.Form):
@@ -110,8 +92,8 @@ class MemberBaseForm(forms.Form):
     )
     demographics = forms.CharField(widget=forms.Textarea, required=False)
     date_of_birth = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
-    is_baptized = forms.NullBooleanField(required=False)
-    is_confirmed = forms.NullBooleanField(required=False)
+    is_baptized = OptionalYesNoField(required=False)
+    is_confirmed = OptionalYesNoField(required=False)
     birthplace = forms.CharField(max_length=120, required=False)
     baptism_date = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
     confirmation_date = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
@@ -119,7 +101,7 @@ class MemberBaseForm(forms.Form):
     workplace = forms.CharField(max_length=120, required=False)
     education = forms.CharField(max_length=120, required=False)
     professional_skills = forms.CharField(max_length=255, required=False)
-    volunteer_interest = forms.NullBooleanField(required=False)
+    volunteer_interest = OptionalYesNoField(required=False)
     residence_area = forms.CharField(max_length=120, required=False)
     residence_neighborhood = forms.CharField(max_length=120, required=False)
     residence_street = forms.CharField(max_length=120, required=False)
@@ -140,6 +122,8 @@ class MemberBaseForm(forms.Form):
         inherit_church_field(self, self.request_user)
         self._scope_relationship_fields()
         self._set_member_initial_values()
+        if not self.member:
+            self.fields["bahasha_number"].max_length = MAX_DIGITS
 
     def _selected_church_id(self):
         """Resolve the submitted or existing church used for field scoping."""
@@ -253,9 +237,11 @@ class MemberBaseForm(forms.Form):
         )
 
     def clean_bahasha_number(self):
-        """Require a Bahasha number unique outside the current member."""
+        """Require a unique number, and a short numeric one when it is new."""
 
         bahasha_number = self.cleaned_data["bahasha_number"].strip().upper()
+        if not self.member or bahasha_number != self.member.bahasha_number.upper():
+            validate_new_number(bahasha_number)
         queryset = Member.objects.filter(bahasha_number__iexact=bahasha_number)
         if self.member:
             queryset = queryset.exclude(id=self.member.id)
@@ -282,17 +268,12 @@ class MemberBaseForm(forms.Form):
                 self.add_error(date_field, "Remove this date or change the answer to Yes.")
         church = cleaned_data.get("church")
         jumuiya = cleaned_data.get("jumuiya")
-        church_groups = cleaned_data.get("church_groups")
 
         if church and jumuiya and jumuiya.church_id != church.id:
             self.add_error("jumuiya", "Jumuiya must belong to the selected church.")
-        if church and church_groups:
-            invalid_groups = church_groups.exclude(church=church)
-            if invalid_groups.exists():
-                self.add_error(
-                    "church_groups",
-                    "All church groups must belong to the selected church.",
-                )
+        groups = cleaned_data.get("church_groups")
+        if church and groups and groups.exclude(church=church).exists():
+            self.add_error("church_groups", "All church groups must belong to the selected church.")
         return cleaned_data
 
 
@@ -352,7 +333,7 @@ class MemberRegistrationForm(MemberCreateForm):
         public_fields = {
             "church", "jumuiya", "full_name", "phone_country_code", "phone_number", "email",
             "username", "password", "password_confirmation", "gender", "marital_status",
-            "profile_picture",
+            "profile_picture", "church_groups",
             *PROFILE_FIELDS,
         }
         for name in self.fields.keys() - public_fields:
@@ -373,12 +354,6 @@ class MemberRegistrationForm(MemberCreateForm):
             })
         self.fields["church"].empty_label = "Choose a church / Chagua kanisa"
         self.fields["jumuiya"].empty_label = "Choose Jumuiya / Chagua jumuiya"
-        for name in ("is_baptized", "is_confirmed", "volunteer_interest"):
-            self.fields[name].widget.choices = [
-                ("unknown", "Not specified / Haijabainishwa"),
-                ("true", "Yes / Ndiyo"),
-                ("false", "No / Hapana"),
-            ]
         church_ids = list(self.fields["church"].queryset.values_list("pk", flat=True)[:2])
         self.has_active_church = bool(church_ids)
         if len(church_ids) == 1:
@@ -386,6 +361,7 @@ class MemberRegistrationForm(MemberCreateForm):
             self.fields["church"].disabled = True
             self.fields["church"].empty_label = None
             self.fields["jumuiya"].queryset = Jumuiya.objects.filter(church_id=church_ids[0], is_active=True)
+            self.fields["church_groups"].queryset = ChurchGroup.objects.filter(church_id=church_ids[0], is_active=True)
 
     def clean_profile_picture(self):
         """Use the verified image type for the public upload's stored extension."""
@@ -395,8 +371,10 @@ class MemberRegistrationForm(MemberCreateForm):
         return picture
 
     def clean(self):
-        """Validate confirmation and password similarity to the applicant."""
+        """Validate the password and ignore groups without a volunteering Yes."""
         cleaned = super().clean()
+        if not cleaned.get("volunteer_interest"):
+            cleaned["church_groups"] = ChurchGroup.objects.none()
         password = cleaned.get("password")
         confirmation = cleaned.get("password_confirmation")
         if password and confirmation and password != confirmation:

@@ -161,12 +161,18 @@ function ErrorList({messages, id}) {
     return messages?.length ? <ul className="errorlist" id={id}>{messages.map((message, i) => <li key={i}>{message}</li>)}</ul> : null;
 }
 
-function FinanceField({name, field, value, errors, update}) {
+function MissingHint({missing, id}) {
+    if (!missing) return null;
+    return <p id={id} className="field-help">{missing.message} {missing.url
+        ? <a href={missing.url}>{missing.action}</a> : "Ask your church administrator to add one."}</p>;
+}
+
+function FinanceField({name, field, value, errors, missing, update}) {
     const id = "finance-" + name;
     const [label, sw] = labels[name];
     const caption = <>{label} <small className="field-translation" lang="sw">{sw}</small></>;
     const hint = hints[name];
-    const describedBy = [hint && id + "-hint", errors && id + "-errors"].filter(Boolean).join(" ");
+    const describedBy = [hint && id + "-hint", missing && id + "-missing", errors && id + "-errors"].filter(Boolean).join(" ");
     const props = {id, name, required: field.required, "aria-invalid": Boolean(errors), "aria-describedby": describedBy || undefined};
     return <div className={`form-field${field.kind === "textarea" ? " form-field-wide" : ""}${field.kind === "checkbox" ? " editor-check-field" : ""}`}>
         {field.kind === "checkbox" ? <label className="config-checkbox"><input {...props} type="checkbox" checked={value}
@@ -182,6 +188,7 @@ function FinanceField({name, field, value, errors, update}) {
                     maxLength={field.max_length ?? undefined} onChange={event => update(event.target.value)} />}
         </>}
         {hint && <small id={id + "-hint"}>{hint}</small>}
+        <MissingHint missing={missing} id={id + "-missing"} />
         <ErrorList messages={errors} id={id + "-errors"} />
     </div>;
 }
@@ -247,7 +254,8 @@ function Editor({data, config: {kind, pageTitle, url, submitUrl, generate}}) {
     function renderField(name) {
         const field = config.fields[name];
         return field && <FinanceField key={relationships.includes(name) ? name + revision : name}
-            name={name} field={field} value={values[name]} update={value => update(name, value)} errors={errors[name]} />;
+            name={name} field={field} value={values[name]} update={value => update(name, value)} errors={errors[name]}
+            missing={values.church ? config.missing[name] : undefined} />;
     }
 
     return <form className="standard-form config-editor" onSubmit={save}>

@@ -5,8 +5,15 @@
     grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
 }
 
-.profile-layout > .card {
+.profile-layout > .card,
+.profile-sections > .card {
     margin-top: 0;
+}
+
+.profile-sections {
+    display: grid;
+    gap: 22px;
+    min-width: 0;
 }
 
 .profile-overview {

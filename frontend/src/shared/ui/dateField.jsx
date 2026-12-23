@@ -1,10 +1,13 @@
-import React, {useEffect, useRef, useState} from "react";
+import React, {useEffect, useLayoutEffect, useRef, useState} from "react";
 import {CalendarDays, X} from "lucide-react";
 import {DayPicker} from "react-day-picker";
 
 const tanzania = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Africa/Dar_es_Salaam", year: "numeric", month: "2-digit", day: "2-digit",
 });
+
+const LAST_DATE = "9999-12-31";
+const FULL_LENGTH = 10;
 
 function calendarDate(iso) {
     if (!iso) return undefined;
@@ -31,13 +34,46 @@ function parseDate(text) {
     return isoDate(calendarDate(iso)) === iso ? iso : "";
 }
 
-export function DateField({label, name, value, defaultValue, onChange, disabled, ...props}) {
+function dateProblem(text, iso, {latest, birthDate}) {
+    if (!text.trim()) return "";
+    if (!iso) return "Enter a valid date (DD/MM/YYYY).";
+    if (iso > latest) return "The date cannot be in the future.";
+    return birthDate && iso < birthDate ? "The date cannot be before the date of birth." : "";
+}
+
+// A date that is still being typed is not reported until it is complete or the person leaves the field.
+function isFinished(text, iso, left) {
+    return Boolean(iso) || left || text.length === FULL_LENGTH;
+}
+
+function describe(ids) {
+    return ids.filter(Boolean).join(" ") || undefined;
+}
+
+function calendarRange(today, selected, pastOnly) {
+    const year = today.getFullYear();
+    const chosenYear = selected?.getFullYear() ?? year;
+    const startMonth = new Date(Math.min(year - 120, chosenYear), 0);
+    if (!pastOnly) return {startMonth, endMonth: new Date(Math.max(year + 25, chosenYear), 11), defaultMonth: selected ?? today};
+    const defaultMonth = selected && selected < today ? selected : today;
+    return {startMonth, endMonth: today, defaultMonth, disabled: {after: today}};
+}
+
+export function DateField({label, name, value, defaultValue, onChange, disabled, pastOnly = false, birthDate, ...props}) {
     const [text, setText] = useState(() => displayDate(value ?? defaultValue));
     const [open, setOpen] = useState(false);
+    const [left, setLeft] = useState(false);
     const input = useRef(null);
     const dialog = useRef(null);
     const trigger = useRef(null);
     const selected = parseDate(text);
+    const todayIso = tanzania.format(new Date());
+    const problem = dateProblem(text, selected, {latest: pastOnly ? todayIso : LAST_DATE, birthDate});
+    const reported = Boolean(props["aria-invalid"]);
+    const visible = problem && !reported && isFinished(text, selected, left) ? problem : "";
+    const problemId = props.id + "-problem";
+
+    useLayoutEffect(() => input.current.setCustomValidity(problem), [problem]);
 
     useEffect(() => {
         if (value !== undefined) {
@@ -46,10 +82,9 @@ export function DateField({label, name, value, defaultValue, onChange, disabled,
     }, [value]);
 
     function update(next) {
-        const iso = parseDate(next);
         setText(next);
-        input.current.setCustomValidity(next.trim() && !iso ? "Enter a valid date (DD/MM/YYYY)." : "");
-        onChange?.(iso);
+        setLeft(false);
+        onChange?.(parseDate(next));
     }
 
     function choose(date) {
@@ -57,15 +92,18 @@ export function DateField({label, name, value, defaultValue, onChange, disabled,
         dialog.current.close();
     }
 
-    const today = calendarDate(tanzania.format(new Date()));
-    const year = today.getFullYear();
+    const today = calendarDate(todayIso);
     const selectedDate = calendarDate(selected);
-    const chosenYear = selectedDate?.getFullYear() ?? year;
 
     return <div className="date-field">
         <input {...props} ref={input} type="text" placeholder="DD/MM/YYYY" autoComplete="off"
             disabled={disabled} value={text} maxLength={10} onChange={event => update(event.target.value)}
-            onBlur={() => {if (selected) setText(displayDate(selected));}} />
+            aria-invalid={reported || Boolean(visible)}
+            aria-describedby={describe([props["aria-describedby"], visible && problemId])}
+            onBlur={() => {
+                setLeft(true);
+                if (selected) setText(displayDate(selected));
+            }} />
         <input type="hidden" name={name} value={selected} disabled={disabled} />
         <button type="button" ref={trigger} className="date-field-picker" disabled={disabled}
             aria-haspopup="dialog" aria-expanded={open}
@@ -81,9 +119,7 @@ export function DateField({label, name, value, defaultValue, onChange, disabled,
                         onClick={() => dialog.current.close()}><X aria-hidden="true" /></button>
                 </header>
                 <DayPicker mode="single" selected={selectedDate} onSelect={choose} today={today}
-                    defaultMonth={selectedDate ?? today} captionLayout="dropdown" navLayout="after"
-                    startMonth={new Date(Math.min(year - 120, chosenYear), 0)}
-                    endMonth={new Date(Math.max(year + 25, chosenYear), 11)}
+                    {...calendarRange(today, selectedDate, pastOnly)} captionLayout="dropdown" navLayout="after"
                     reverseYears fixedWeeks weekStartsOn={1} autoFocus />
                 <footer className="date-calendar-actions">
                     <button type="button" onClick={() => choose(undefined)}>Clear <span lang="sw">Futa</span></button>
@@ -91,5 +127,6 @@ export function DateField({label, name, value, defaultValue, onChange, disabled,
                 </footer>
             </div>}
         </dialog>
+        <p id={problemId} className="date-field-problem" role="status">{visible}</p>
     </div>;
 }

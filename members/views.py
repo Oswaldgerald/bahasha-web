@@ -49,16 +49,22 @@ def member_registration(request):
     if request.user.is_authenticated:
         return render(request, "members/register.html", {"registration_data": access})
     form = MemberRegistrationForm()
-    choices = {}
-    for name, field in form.fields.items():
-        if name != "jumuiya" and hasattr(field.widget, "choices") and not field.disabled:
-            choices[name] = [[str(value), str(label)] for value, label in field.widget.choices]
+    choices = {
+        name: [[str(value), str(label)] for value, label in field.widget.choices]
+        for name, field in form.fields.items()
+        if name not in {"jumuiya", "church_groups"} and hasattr(field.widget, "choices") and not field.disabled
+    }
     communities = {}
     active_churches = form.fields["church"].queryset
     for church_id, pk, name in Jumuiya.objects.filter(
         church__in=active_churches, is_active=True,
     ).values_list("church_id", "pk", "name"):
         communities.setdefault(str(church_id), []).append([str(pk), name])
+    groups = {}
+    for church_id, pk, name in ChurchGroup.objects.filter(
+        church__in=active_churches, is_active=True,
+    ).order_by("kind", "name", "pk").values_list("church_id", "pk", "name"):
+        groups.setdefault(str(church_id), []).append([str(pk), name])
     return render(request, "members/register.html", {"registration_data": {
         **access,
         "available": form.has_active_church,
@@ -72,6 +78,7 @@ def member_registration(request):
         },
         "choices": choices,
         "communities": communities,
+        "groups": groups,
         "fixedChurch": str(form.initial.get("church") or ""),
         "countryCode": str(form["phone_country_code"].value() or ""),
         "submitUrl": reverse("web_member_registration_create"),
@@ -99,9 +106,9 @@ def member_registration_lookup(request):
         except ValidationError:
             return JsonResponse({"error": "Enter a valid phone number."}, status=400)
         member = members.first() if entered == registered else None
+    elif len(number) > Member._meta.get_field("bahasha_number").max_length:
+        return JsonResponse({"error": "Enter a valid Bahasha number."}, status=400)
     else:
-        if len(number) > Member._meta.get_field("bahasha_number").max_length:
-            return JsonResponse({"error": "Enter a valid Bahasha number."}, status=400)
         member = members.filter(bahasha_number__iexact=number).first()
     if not member:
         return JsonResponse({"error": "That number does not match your account."}, status=404)
@@ -216,7 +223,7 @@ def member_jumuiya_options(request):
                 for item in jumuiya.order_by("name")
             ],
             "groups": [
-                {"value": group.id, "label": f"{group.get_kind_display()} - {group.name}"}
+                {"value": group.id, "label": group.name}
                 for group in church_groups.order_by("kind", "name", "pk")
             ],
         }

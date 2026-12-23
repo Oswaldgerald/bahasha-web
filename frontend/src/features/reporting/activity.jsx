@@ -1,10 +1,11 @@
 import React, {useRef, useState} from "react";
 import {ListFilter, Send} from "lucide-react";
 import {BusyIcon} from "../../shared/ui/crossLoader";
-import {FieldSelect, filters, stamp, Table} from "./reportUI";
+import {FieldSelect, stamp, Table} from "./reportUI";
 import {csrfToken, staffRequest} from "../../shared/api/staffRequest";
 
-export function Activity({data, audit}) {
+export function Activity({data, audit, search}) {
+    const filters = new URLSearchParams(search);
     const filterName = audit ? "action" : "status";
     const title = audit ? "Audit Logs" : "Notifications";
     return <div className="config-directory">

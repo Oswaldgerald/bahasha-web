@@ -1,14 +1,8 @@
 import React, {useEffect, useState} from "react";
-import {createRoot} from "react-dom/client";
 import {ArrowLeft, BadgeCheck, ChevronLeft, ChevronRight, Eye, FileUp, HandCoins, History, Search, SquarePen} from "lucide-react";
 import {BusyIcon} from "../../shared/ui/crossLoader";
 import {ContributionEditor, ContributionField} from "./contributionEditor";
 import {csrfToken, staffRequest} from "../../shared/api/staffRequest";
-import {StaffShell} from "../../layouts/shell";
-
-const root = document.getElementById("staff-root");
-const {mode, pageTitle, sessionUrl, url, submitUrl, workspace} = root.dataset;
-const current = mode === "edit" ? "manual" : mode === "detail" ? "uploads" : mode;
 const tabs = [
     ["records", "Contributions", "Sadaka zilizorekodiwa", HandCoins],
     ["manual", "Record payment", "Weka sadaka", SquarePen],
@@ -18,7 +12,6 @@ const tabs = [
 const money = new Intl.NumberFormat("en-TZ", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const calendar = new Intl.DateTimeFormat("en-TZ", {dateStyle: "medium", timeZone: "Africa/Dar_es_Salaam"});
 const clock = new Intl.DateTimeFormat("en-TZ", {dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Dar_es_Salaam"});
-const tabUrl = tab => workspace + "?tab=" + tab;
 
 function Pager({data, parameter}) {
     if (data.pages <= 1) return null;
@@ -54,7 +47,7 @@ function Table({title, columns, data, rows, empty, parameter}) {
     </section>;
 }
 
-function Records({data}) {
+function Records({data, workspace, tabUrl}) {
     const [values, setValues] = useState(() => Object.fromEntries(Object.entries(data.fields).map(([key, field]) => [key, field.value])));
     const [weekSpec, setWeekSpec] = useState(data.fields.contribution_week);
     const [revision, setRevision] = useState(0);
@@ -114,7 +107,7 @@ function UploadHistory({data, scoped}) {
     </>;
 }
 
-function UploadDetail({data, refresh}) {
+function UploadDetail({data, refresh, tabUrl}) {
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState(null);
     const item = data.upload;
@@ -154,26 +147,27 @@ function UploadDetail({data, refresh}) {
     </>;
 }
 
-function ContributionScreen() {
-    const [state, setState] = useState(null);
+export function ContributionScreen({config: {mode, url, submitUrl, workspace}, search, session}) {
+    const current = mode === "edit" ? "manual" : mode === "detail" ? "uploads" : mode;
+    const tabUrl = tab => workspace + "?tab=" + tab;
+    const dataUrl = url + (submitUrl ? "" : search);
+    const [data, setData] = useState(null);
     const [error, setError] = useState("");
     const [attempt, setAttempt] = useState(0);
     async function load(options) {
-        const [session, data] = await Promise.all([staffRequest(sessionUrl, options),
-            staffRequest(url + (submitUrl ? "" : window.location.search), options)]);
-        if (!options?.signal?.aborted) setState({session, data});
+        const result = await staffRequest(dataUrl, options);
+        if (!options?.signal?.aborted) setData(result);
     }
     useEffect(() => {
         const controller = new AbortController();
         load({signal: controller.signal}).catch(failure => {if (!controller.signal.aborted) setError(failure.message);});
         return () => controller.abort();
-    }, [attempt]);
-    if (!state) return <main className="staff-bootstrap" role={error ? "alert" : "status"}>{error || "Loading…"}
+    }, [attempt, dataUrl]);
+    if (!data) return <div className="staff-bootstrap" role={error ? "alert" : "status"}>{error || "Loading…"}
         {error && <button type="button" className="btn-secondary" onClick={() => {setError(""); setAttempt(attempt + 1);}}>Retry</button>}
-    </main>;
-    const {session, data} = state;
-    return <StaffShell session={session} page={{key: "web_contributions", icon: "hand-coins", title: pageTitle}}>
-        <section className="contribution-workspace" aria-label="Contributions workspace">
+    </div>;
+    const entry = ["manual", "edit", "upload"].includes(mode);
+    return <section className={`contribution-workspace${entry ? " contribution-workspace-entry" : ""}`} aria-label="Contributions workspace">
             <nav className="workspace-tabs" aria-label="Contribution workspace views">
                 {tabs.map(([key, title, sw, Icon]) => <a key={key} href={tabUrl(key)} className={current === key ? "is-active" : undefined}
                     aria-current={current === key ? "page" : undefined}>
@@ -181,12 +175,9 @@ function ContributionScreen() {
                 </a>)}
             </nav>
             <div className="workspace-panel contribution-react-panel">
-                {mode === "records" ? <Records data={data} /> : mode === "uploads" ? <UploadHistory data={data} scoped={Boolean(session.workspace)} />
-                    : mode === "detail" ? <UploadDetail data={data} refresh={load} />
+                {mode === "records" ? <Records {...{data, workspace, tabUrl}} /> : mode === "uploads" ? <UploadHistory data={data} scoped={Boolean(session.workspace)} />
+                    : mode === "detail" ? <UploadDetail data={data} refresh={load} tabUrl={tabUrl} />
                     : <ContributionEditor data={data} url={url} submit={submitUrl} mode={mode} />}
             </div>
-        </section>
-    </StaffShell>;
+        </section>;
 }
-
-createRoot(root).render(<ContributionScreen />);

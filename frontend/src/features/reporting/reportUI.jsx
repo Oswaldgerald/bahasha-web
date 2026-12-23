@@ -7,7 +7,6 @@ const times = new Intl.DateTimeFormat("en-TZ", {dateStyle: "medium", timeStyle: 
 export const tzs = value => "TZS " + money.format(value);
 export const date = value => dates.format(new Date(value));
 export const stamp = value => value ? times.format(new Date(value)) : "—";
-export const filters = new URLSearchParams(window.location.search);
 
 export function Select({options, initial = "", searchable = false, ...props}) {
     const ref = useRef(null);
@@ -34,7 +33,7 @@ export function FieldSelect({name, label, sw, choices, initial, searchable = tru
 function Pagination({data}) {
     if (data.pages <= 1) return null;
     function href(page) {
-        const params = new URLSearchParams(filters);
+        const params = new URLSearchParams(window.location.search);
         params.set("page", page);
         return "?" + params;
     }

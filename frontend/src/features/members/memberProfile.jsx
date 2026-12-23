@@ -92,7 +92,7 @@ export function MemberProfile({member, refresh}) {
             ["Church", member.church], ["Jumuiya", member.jumuiya || "Not assigned"],
             ["Baptized", answer(p.is_baptized)], ["Baptism date", date(p.baptism_date)],
             ["Confirmed", answer(p.is_confirmed)], ["Confirmation date", date(p.confirmation_date)],
-            ["Demographics", member.demographics],
+            ["Interested in volunteering", answer(p.volunteer_interest)], ["Demographics", member.demographics],
         ]}><div className="member-group-memberships"><h3>Church Groups</h3><div className="member-group-chips">
             {member.groups.length ? member.groups.map((group, i) => <span key={i} className="member-group-chip">{group}</span>) : "No groups assigned"}
         </div></div></Detail>

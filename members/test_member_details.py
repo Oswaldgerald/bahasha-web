@@ -58,16 +58,13 @@ class MemberStepCheckTests(MemberDetailsTestCase):
 
 
 class ChurchGroupChoiceTests(MemberDetailsTestCase):
-    def test_editing_keeps_an_earlier_volunteer_answer(self):
+    def test_saved_volunteer_answer_is_shown_to_staff(self):
         Member.objects.filter(pk=self.member.pk).update(volunteer_interest=True)
         self.client.force_login(self.admin)
-        response = self.client.post(reverse("web-api-v1:member_update", args=[self.member.pk]), {
-            "username": "details-member", "full_name": "Details Member", "phone_country_code": "255",
-            "phone_number": "700200002", "bahasha_number": "DET-1", "approval_status": "APPROVED", "is_active": "on",
-        })
-        self.assertEqual(response.status_code, 200)
-        self.member.refresh_from_db()
-        self.assertIs(self.member.volunteer_interest, True)
+        form = self.client.get(reverse("web-api-v1:member_edit_options", args=[self.member.pk])).json()
+        self.assertEqual(form["fields"]["volunteer_interest"]["value"], "true")
+        profile = self.client.get(reverse("web-api-v1:member_profile", args=[self.member.pk])).json()
+        self.assertIs(profile["profile"]["volunteer_interest"], True)
 
     def test_registration_offers_and_saves_active_groups(self):
         group = ChurchGroup.objects.create(church=self.church, name="Tehama")

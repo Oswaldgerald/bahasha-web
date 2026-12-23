@@ -21,7 +21,7 @@ from .services import create_member, register_member, update_member
 
 PROFILE_FIELDS = (
     "birthplace", "baptism_date", "confirmation_date", "occupation",
-    "workplace", "education", "professional_skills",
+    "workplace", "education", "professional_skills", "volunteer_interest",
     "date_of_birth", "is_baptized", "is_confirmed", "residence_area",
     "residence_neighborhood", "residence_street", "residence_house_number",
     "residence_directions", "participates_online_only",
@@ -91,6 +91,7 @@ class MemberBaseForm(forms.Form):
     workplace = forms.CharField(max_length=120, required=False)
     education = forms.CharField(max_length=120, required=False)
     professional_skills = forms.CharField(max_length=255, required=False)
+    volunteer_interest = forms.NullBooleanField(required=False)
     residence_area = forms.CharField(max_length=120, required=False)
     residence_neighborhood = forms.CharField(max_length=120, required=False)
     residence_street = forms.CharField(max_length=120, required=False)
@@ -339,7 +340,7 @@ class MemberRegistrationForm(MemberCreateForm):
             })
         self.fields["church"].empty_label = "Choose a church / Chagua kanisa"
         self.fields["jumuiya"].empty_label = "Choose Jumuiya / Chagua jumuiya"
-        for name in ("is_baptized", "is_confirmed"):
+        for name in ("is_baptized", "is_confirmed", "volunteer_interest"):
             self.fields[name].widget.choices = [
                 ("unknown", "Not specified / Haijabainishwa"),
                 ("true", "Yes / Ndiyo"),

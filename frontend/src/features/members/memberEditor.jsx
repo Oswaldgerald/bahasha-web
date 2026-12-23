@@ -6,12 +6,13 @@ import {DateField} from "../../shared/ui/dateField";
 import {clearChoiceError, focusInvalidChoice} from "../../shared/forms/choiceValidation";
 import {educationSpec} from "../../shared/forms/memberOptions";
 import {staffRequest} from "../../shared/api/staffRequest";
+import {GroupChoices} from "./groupChoices";
 import {checkSections, memberPayload, sectionWithErrors, sendMember} from "./memberSubmission";
 
-const CONDITIONS = {baptism_date: "is_baptized", confirmation_date: "is_confirmed", volunteer_groups: "volunteer_interest"};
+const CONDITIONS = {baptism_date: "is_baptized", confirmation_date: "is_confirmed"};
 const DETAIL_FOR = Object.fromEntries(Object.entries(CONDITIONS).map(([detail, answer]) => [answer, detail]));
 const WIDE_KINDS = new Set(["multiple", "textarea"]);
-const CHURCH_CHOICES = new Set(["jumuiya", "church_groups", "volunteer_groups"]);
+const CHURCH_CHOICES = new Set(["jumuiya", "church_groups"]);
 
 export function Errors({messages, id}) {
     return messages?.length > 0 && <ul className="errorlist" id={id}>{messages.map((message, i) => <li key={i}>{message}</li>)}</ul>;
@@ -24,18 +25,16 @@ function Choice({spec, value, onChange, ...props}) {
         const select = ref.current;
         if (!window.Choices || spec.disabled) return;
         const widget = new window.Choices(select, {
-            allowHTML: false, shouldSort: false, removeItemButton: spec.kind === "multiple",
-            searchEnabled: spec.kind === "multiple" || spec.choices.length > 5,
+            allowHTML: false, shouldSort: false, searchEnabled: spec.choices.length > 5,
             itemSelectText: "", searchPlaceholderValue: "Search / Tafuta", noResultsText: "No matches / Hakuna matokeo",
             labelId: props.id + "-label",
         });
         return () => widget.destroy();
     }, []);
-    return <select ref={ref} {...props} multiple={spec.kind === "multiple"} defaultValue={initialValue.current}
+    return <select ref={ref} {...props} defaultValue={initialValue.current}
         onInvalid={focusInvalidChoice} onChange={event => {
             clearChoiceError(event);
-            onChange(spec.kind === "multiple"
-                ? Array.from(event.target.selectedOptions, option => option.value) : event.target.value);
+            onChange(event.target.value);
         }}>
         {spec.choices.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
     </select>;
@@ -53,8 +52,8 @@ function Field({definition: [name, label, sw], spec, value, messages, onChange})
             <span>{label} <small className="field-translation" lang="sw">{sw}</small></span>
         </label> : <>
             <label id={id + "-label"} htmlFor={id}>{label} <small className="field-translation" lang="sw">{sw}</small></label>
-            {["select", "multiple"].includes(spec.kind)
-                ? <Choice {...props} spec={spec} value={value} onChange={onChange} />
+            {spec.kind === "select" ? <Choice {...props} spec={spec} value={value} onChange={onChange} />
+                : spec.kind === "multiple" ? <GroupChoices {...props} choices={spec.choices} value={value} onChange={onChange} />
                 : spec.kind === "textarea" ? <textarea {...props} rows={3} maxLength={spec.max_length ?? undefined} value={value} onChange={event => onChange(event.target.value)} />
                 : spec.kind === "date" ? <DateField {...props} label={label} value={value ?? ""} onChange={onChange} pastOnly />
                 : <div className={spec.kind === "password" ? "member-password" : undefined}>
@@ -107,9 +106,8 @@ export function MemberEditor({config, url, submitUrl, edit}) {
     function update(name, value) {
         setValues(previous => {
             const next = {...previous, [name]: value};
-            if (name === "church") Object.assign(next, {jumuiya: "", church_groups: [], volunteer_groups: []});
-            const detail = DETAIL_FOR[name];
-            if (value !== "true" && detail) next[detail] = Array.isArray(previous[detail]) ? [] : "";
+            if (name === "church") Object.assign(next, {jumuiya: "", church_groups: []});
+            if (value !== "true" && DETAIL_FOR[name]) next[DETAIL_FOR[name]] = "";
             return next;
         });
         if (name === "church") loadOptions(value);
@@ -203,7 +201,7 @@ export function MemberEditor({config, url, submitUrl, edit}) {
                         const [name] = definition;
                         const status = CONDITIONS[name];
                         const spec = name === "education" ? educationSpec(fields[name]) : fields[name];
-                        if (!fields[name] || (status && values[status] !== "true" && !values[name]?.length && !errors[name])) return null;
+                        if (!fields[name] || (status && values[status] !== "true" && !values[name] && !errors[name])) return null;
                         const dependent = CHURCH_CHOICES.has(name);
                         return <Field key={dependent ? name + revision : name} definition={definition} spec={spec}
                             value={values[name]} messages={errors[name]} onChange={value => update(name, value)} />;

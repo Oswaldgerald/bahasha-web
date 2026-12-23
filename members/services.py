@@ -28,8 +28,7 @@ def create_member(data, *, profile=None):
     """Atomically create a user, member profile, photo, and group memberships."""
 
     church_groups = list(data.get("church_groups") or [])
-    volunteer_groups = list(data.get("volunteer_groups") or [])
-    validate_church_groups(data["church"], church_groups + volunteer_groups)
+    validate_church_groups(data["church"], church_groups)
     is_approved = data["approval_status"] == "APPROVED"
     is_active = is_approved and data.get("is_active", True)
     user = User(
@@ -64,7 +63,6 @@ def create_member(data, *, profile=None):
     member.full_clean()
     member.save()
     member.church_groups.set(church_groups)
-    member.volunteer_groups.set(volunteer_groups)
     if data.get("profile_picture"):
         user.profile_picture = data["profile_picture"]
         user.save(update_fields=["profile_picture", "updated_at"])
@@ -88,8 +86,7 @@ def update_member(member, data, *, profile=None):
     """Atomically update linked account and membership details."""
 
     church_groups = list(data.get("church_groups") or [])
-    volunteer_groups = list(data.get("volunteer_groups") or [])
-    validate_church_groups(data["church"], church_groups + volunteer_groups)
+    validate_church_groups(data["church"], church_groups)
     user = member.user
     original_picture_name = user.profile_picture.name if user.profile_picture else ""
     new_picture = data.get("profile_picture")
@@ -127,7 +124,6 @@ def update_member(member, data, *, profile=None):
     user.save()
     member.save()
     member.church_groups.set(church_groups)
-    member.volunteer_groups.set(volunteer_groups)
     if remove_picture or new_picture:
         user.profile_picture = new_picture if new_picture else None
         user.save(update_fields=["profile_picture", "updated_at"])

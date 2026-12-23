@@ -11,7 +11,7 @@ function GroupChip({ group, active, disabled, onToggle }) {
     </button>;
 }
 
-export function VolunteerControl({ state }) {
+export function GroupsControl({ state }) {
     const [chosen, setChosen] = useState([]);
     const { id, name, disabled } = state.props;
     if (!state.options.length) {

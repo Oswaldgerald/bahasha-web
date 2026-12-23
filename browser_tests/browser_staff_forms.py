@@ -85,7 +85,7 @@ class StaffFormTests(BrowserTestCase):
         self.proceed()
         self.see_step("Personal Details")
 
-    def test_member_is_added_with_volunteer_groups_and_education(self):
+    def test_member_is_added_with_church_groups_and_education(self):
         for name in ("Tehama", "Vijana"):
             ChurchGroup.objects.create(church=self.church, name=name)
         self.visit("web_member_create")
@@ -93,11 +93,8 @@ class StaffFormTests(BrowserTestCase):
         self.proceed()
         self.see_step("Church Information")
         self.page.locator("#member-bahasha_number").fill("BT-1")
-        expect(self.page.locator("#member-volunteer_groups")).to_have_count(0)
-        self.choose("member-volunteer_interest", "Yes")
-        self.choose("member-volunteer_groups", "Tehama")
-        self.page.keyboard.press("Escape")
-        self.snap("volunteer")
+        self.page.get_by_role("checkbox", name="Tehama").check()
+        self.snap("groups")
         self.assert_fits_viewport()
         self.proceed()
         self.see_step("Education and Work")
@@ -112,8 +109,10 @@ class StaffFormTests(BrowserTestCase):
         self.see(self.page.get_by_text("Tehama"))
         member = Member.objects.get(user__username="neema.test")
         self.assertEqual(member.education, "Diploma")
-        self.assertQuerySetEqual(member.volunteer_groups.values_list("name", flat=True), ["Tehama"])
-        self.assertFalse(member.church_groups.exists())
+        self.assertQuerySetEqual(member.church_groups.values_list("name", flat=True), ["Tehama"])
+        self.open(reverse("web_member_edit", args=[member.pk]) + "#church-membership")
+        expect(self.page.get_by_role("checkbox", name="Tehama")).to_be_checked()
+        expect(self.page.get_by_role("checkbox", name="Vijana")).not_to_be_checked()
 
     def test_annual_target_explains_missing_setup(self):
         self.visit("web_annual_target_create")

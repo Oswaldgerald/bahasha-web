@@ -1,6 +1,8 @@
-"""Test step checks, volunteer groups, and members' own detail updates."""
+"""Test step checks, group choices, and members' own detail updates."""
 
-from django.test import TestCase
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 
 from audit_logs.models import AuditLog
@@ -55,50 +57,53 @@ class MemberStepCheckTests(MemberDetailsTestCase):
         self.assertEqual(self.client.post(url).status_code, 404)
 
 
-class VolunteerGroupTests(MemberDetailsTestCase):
-    def setUp(self):
-        super().setUp()
-        self.group = ChurchGroup.objects.create(church=self.church, name="Tehama")
-
-    def save(self, interest, group=None):
+class ChurchGroupChoiceTests(MemberDetailsTestCase):
+    def test_editing_keeps_an_earlier_volunteer_answer(self):
+        Member.objects.filter(pk=self.member.pk).update(volunteer_interest=True)
         self.client.force_login(self.admin)
         response = self.client.post(reverse("web-api-v1:member_update", args=[self.member.pk]), {
             "username": "details-member", "full_name": "Details Member", "phone_country_code": "255",
-            "phone_number": "700200002", "bahasha_number": "DET-1", "approval_status": "APPROVED",
-            "is_active": "on", "volunteer_interest": interest, "volunteer_groups": [(group or self.group).pk],
+            "phone_number": "700200002", "bahasha_number": "DET-1", "approval_status": "APPROVED", "is_active": "on",
         })
-        return response
-
-    def test_groups_are_kept_only_for_interested_members(self):
-        self.assertEqual(self.save("true").status_code, 200)
-        self.assertQuerySetEqual(self.member.volunteer_groups.all(), [self.group])
-        self.assertFalse(self.member.church_groups.exists())
-        profile = self.client.get(reverse("web-api-v1:member_profile", args=[self.member.pk])).json()
-        self.assertEqual(profile["volunteer_groups"], ["Tehama"])
-        self.assertEqual(self.save("false").status_code, 200)
-        self.assertFalse(self.member.volunteer_groups.exists())
-
-    def test_groups_from_another_church_are_rejected(self):
-        other = Church.objects.create(church_code="DET-3", church_name="Another Church")
-        response = self.save("true", ChurchGroup.objects.create(church=other, name="Foreign"))
-        self.assertEqual(response.status_code, 422)
-        self.assertIn("volunteer_groups", response.json()["errors"])
+        self.assertEqual(response.status_code, 200)
+        self.member.refresh_from_db()
+        self.assertIs(self.member.volunteer_interest, True)
 
     def test_registration_offers_and_saves_active_groups(self):
+        group = ChurchGroup.objects.create(church=self.church, name="Tehama")
         ChurchGroup.objects.create(church=self.church, name="Closed", is_active=False)
         page = self.client.get(reverse("member_registration"))
         self.assertEqual(
-            page.context["registration_data"]["groups"], {str(self.church.pk): [[str(self.group.pk), "Tehama"]]},
+            page.context["registration_data"]["groups"], {str(self.church.pk): [[str(group.pk), "Tehama"]]},
         )
         response = self.client.post(reverse("web_member_registration_create"), {
             "full_name": "New Applicant", "phone_country_code": "255", "phone_number": "700200009",
             "username": "new-applicant", "password": "synthetic-Pass-2026",
-            "password_confirmation": "synthetic-Pass-2026",
-            "volunteer_interest": "true", "volunteer_groups": [self.group.pk],
+            "password_confirmation": "synthetic-Pass-2026", "church_groups": [group.pk],
         })
         self.assertEqual(response.status_code, 201)
         applicant = Member.objects.get(user__username="new-applicant")
-        self.assertQuerySetEqual(applicant.volunteer_groups.all(), [self.group])
+        self.assertQuerySetEqual(applicant.church_groups.all(), [group])
+        self.assertEqual(applicant.approval_status, "PENDING")
+
+
+class MergeVolunteerGroupsTests(TransactionTestCase):
+    def test_volunteer_choices_become_church_groups(self):
+        executor = MigrationExecutor(connection)
+        self.addCleanup(lambda: MigrationExecutor(connection).migrate(executor.loader.graph.leaf_nodes()))
+        before = ("members", "0010_member_volunteer_groups")
+        executor.migrate([before])
+        others = [node for node in executor.loader.graph.leaf_nodes() if node[0] != "members"]
+        apps = executor.loader.project_state([*others, before]).apps
+        church = apps.get_model("churches", "Church").objects.create(church_code="MIG-1", church_name="Merge Church")
+        user = apps.get_model("users", "User").objects.create(username="merge", profile_picture="", phone_number="255700200020", church=church)
+        member = apps.get_model("members", "Member").objects.create(user=user, church=church, bahasha_number="MIG-1")
+        group = apps.get_model("churches", "ChurchGroup")
+        member.church_groups.add(group.objects.create(church=church, name="Tehama"))
+        member.volunteer_groups.add(group.objects.create(church=church, name="Vijana"))
+        MigrationExecutor(connection).migrate([("members", "0011_merge_volunteer_groups")])
+        names = Member.objects.get(pk=member.pk).church_groups.values_list("name", flat=True)
+        self.assertCountEqual(names, ["Tehama", "Vijana"])
 
 
 class OwnDetailsTests(MemberDetailsTestCase):

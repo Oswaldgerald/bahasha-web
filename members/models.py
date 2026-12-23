@@ -76,11 +76,6 @@ class Member(models.Model):
     education = models.CharField(max_length=120, blank=True)
     professional_skills = models.CharField(max_length=255, blank=True)
     volunteer_interest = models.BooleanField(blank=True, null=True)
-    volunteer_groups = models.ManyToManyField(
-        ChurchGroup,
-        blank=True,
-        related_name="volunteers",
-    )
     residence_area = models.CharField(max_length=120, blank=True)
     residence_neighborhood = models.CharField(max_length=120, blank=True)
     residence_street = models.CharField(max_length=120, blank=True)

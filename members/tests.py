@@ -727,7 +727,7 @@ class MemberRegistrationTests(TestCase):
         self.assertEqual(member.occupation, "Teacher")
         self.assertEqual(member.workplace, "Example School")
         self.assertEqual(member.professional_skills, "Teaching")
-        self.assertIs(member.volunteer_interest, True)
+        self.assertIsNone(member.volunteer_interest)
         self.assertIs(member.is_confirmed, False)
         self.assertTrue(member.participates_online_only)
         self.assertEqual(member.residence_neighborhood, "Mbuyuni")

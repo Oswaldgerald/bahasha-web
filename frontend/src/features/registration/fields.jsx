@@ -3,18 +3,18 @@ import {
     DateControl, FileControl, PasswordControl, SelectControl, SwitchControl, TextControl, TextareaControl, TileControl,
 } from "./controls";
 import { EducationControl, SkillsControl } from "./educationControls";
-import { VolunteerControl } from "./volunteerControl";
+import { GroupsControl } from "./groupsControl";
 
 const SEARCHABLE = new Set(["church", "jumuiya", "phone_country_code"]);
-const CHURCH_CHOICES = new Set(["jumuiya", "volunteer_groups"]);
+const CHURCH_CHOICES = new Set(["jumuiya", "church_groups"]);
 const TILE_LIMIT = 5;
 const CONTROLS = {
     text: TextControl, tel: TextControl, email: TextControl, password: PasswordControl,
     textarea: TextareaControl, date: DateControl, file: FileControl, checkbox: SwitchControl,
     select: SelectControl, tiles: TileControl, education: EducationControl, skills: SkillsControl,
-    volunteering: VolunteerControl,
+    groups: GroupsControl,
 };
-const GROUP_KINDS = new Set(["tiles", "education", "skills", "volunteering"]);
+const GROUP_KINDS = new Set(["tiles", "education", "skills", "groups"]);
 
 function jumuiyaPlaceholder(church, communities) {
     if (!church) return "Choose a church first / Chagua kanisa kwanza";
@@ -22,14 +22,14 @@ function jumuiyaPlaceholder(church, communities) {
 }
 
 function choiceOptions(name, { config, church }) {
-    if (name === "volunteer_groups") return config.groups?.[church] ?? [];
+    if (name === "church_groups") return config.groups?.[church] ?? [];
     if (name !== "jumuiya") return config.choices[name];
     const communities = config.communities?.[church] ?? [];
     return [["", jumuiyaPlaceholder(church, communities)], ...communities];
 }
 
 function controlKind(definition, options) {
-    if (!options || definition.type === "volunteering") return definition.type;
+    if (!options || definition.type === "groups") return definition.type;
     const real = options.filter(([value]) => value !== "");
     return SEARCHABLE.has(definition.name) || real.length > TILE_LIMIT ? "select" : "tiles";
 }

@@ -198,7 +198,6 @@ class MemberProfile(MemberRow):
     demographics: str | None
     profile: dict[str, str | bool | None]
     groups: list[str]
-    volunteer_groups: list[str]
     roles: list[str]
     picture_url: str | None
     approved_at: datetime | None
@@ -210,11 +209,6 @@ class MemberProfile(MemberRow):
     targets: list[Pledge]
     contributions: list[MemberContribution]
     links: dict[str, str]
-
-
-def group_names(groups):
-    """Return display names, marking groups that are no longer active."""
-    return [group.name + ("" if group.is_active else " (inactive)") for group in groups]
 
 
 @router.get("/{int:member_id}/", response={200: MemberProfile, 401: MemberError, 403: MemberError, 404: MemberError})
@@ -248,8 +242,7 @@ def member_profile(request, member_id: int):
         "email": member.user.email, "gender": member.get_gender_display(),
         "marital_status": member.get_marital_status_display(), "demographics": member.demographics,
         "profile": {key: value.isoformat() if isinstance(value, date) else value for key, value in profile.items()},
-        "groups": group_names(member.church_groups.all()),
-        "volunteer_groups": group_names(member.volunteer_groups.all()),
+        "groups": [group.name + ("" if group.is_active else " (inactive)") for group in member.church_groups.all()],
         "roles": member.user.system_role_labels,
         "picture_url": reverse("web_member_profile_picture", args=[member.pk]) if member.user.profile_picture else None,
         "approved_at": member.approved_at, "contributed": totals["amount"] + sums["opening"],

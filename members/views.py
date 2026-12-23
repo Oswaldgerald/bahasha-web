@@ -51,7 +51,7 @@ def member_registration(request):
     form = MemberRegistrationForm()
     choices = {}
     for name, field in form.fields.items():
-        if name not in {"jumuiya", "volunteer_groups"} and hasattr(field.widget, "choices") and not field.disabled:
+        if name not in {"jumuiya", "church_groups"} and hasattr(field.widget, "choices") and not field.disabled:
             choices[name] = [[str(value), str(label)] for value, label in field.widget.choices]
     communities = {}
     active_churches = form.fields["church"].queryset

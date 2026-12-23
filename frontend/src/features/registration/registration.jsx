@@ -9,9 +9,7 @@ import { useRipple } from "./ripple";
 import { MembershipLookup } from "./membershipLookup";
 
 const LAST_STEP = STEPS.length - 1;
-const DETAIL_FOR = {
-    is_baptized: "baptism_date", is_confirmed: "confirmation_date", volunteer_interest: "volunteer_groups",
-};
+const DETAIL_FOR = { is_baptized: "baptism_date", is_confirmed: "confirmation_date" };
 
 function withoutKey(key) {
     return (errors) => Object.fromEntries(Object.entries(errors).filter(([name]) => name !== key));

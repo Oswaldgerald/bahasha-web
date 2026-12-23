@@ -44,7 +44,7 @@ class ChurchGroupChoiceField(forms.ModelMultipleChoiceField):
     def label_from_instance(self, group):
         """Include the type in the searchable label."""
         suffix = "" if group.is_active else " (inactive)"
-        return f"{group.get_kind_display()} - {group.name}{suffix}"
+        return f"{group.name}{suffix}"
 
 
 class MemberBaseForm(forms.Form):

@@ -589,7 +589,7 @@ class MemberViewTests(TestCase):
             own_response.json(),
             {
                 "options": [{"value": self.jumuiya.id, "label": self.jumuiya.name}],
-                "groups": [{"value": self.group.id, "label": f"Other / Nyingine - {self.group.name}"}],
+                "groups": [{"value": self.group.id, "label": self.group.name}],
             },
         )
         self.assertEqual(other_response.json(), {"options": [], "groups": []})

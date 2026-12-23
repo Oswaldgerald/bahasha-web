@@ -222,7 +222,7 @@ def member_jumuiya_options(request):
                 for item in jumuiya.order_by("name")
             ],
             "groups": [
-                {"value": group.id, "label": f"{group.get_kind_display()} - {group.name}"}
+                {"value": group.id, "label": group.name}
                 for group in church_groups.order_by("kind", "name", "pk")
             ],
         }

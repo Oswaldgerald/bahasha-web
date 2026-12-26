@@ -6,7 +6,7 @@ function choice(items, empty) {
     return [["", empty], ...items.map(item => [String(item.id), item.label])];
 }
 
-function Progress({value}) {
+export function Progress({value}) {
     const percent = Number(value);
     const width = Math.min(100, Math.max(0, percent));
     return <><strong className="report-percentage">{percent}%</strong>

@@ -57,6 +57,10 @@ PAGE_METADATA = {
     "web_notifications": ("Notifications", "bell"),
     "web_notification_create": ("Send Notification", "bell"),
     "web_profile": ("My Profile", "user-round"),
+    "web_my_membership": ("My Membership", "contact-round"),
+    "web_my_contributions": ("My Contributions", "hand-coins"),
+    "web_my_payments": ("My Payments", "receipt-text"),
+    "web_my_messages": ("My Messages", "bell"),
     "web_change_password": ("Change Password", "key-round"),
 }
 

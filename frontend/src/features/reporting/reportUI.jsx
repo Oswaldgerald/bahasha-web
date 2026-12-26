@@ -48,9 +48,10 @@ function Pagination({data}) {
 }
 
 export function Table({title, columns, rows, empty, data, report = false, totals}) {
+    const count = data?.count ?? rows.length;
     return <section className={`card ${report ? "report-results-card" : "list-table-card"}`} aria-label={title}>
         {report && <div className="report-results-heading"><h2>{title}</h2>
-            <span className="report-result-count">{rows.length} {rows.length === 1 ? "record" : "records"}</span></div>}
+            <span className="report-result-count">{count} {count === 1 ? "record" : "records"}</span></div>}
         <div className="table-scroll"><table className={`data-table list-table responsive-table${report ? " report-table" : ""}${rows.length ? "" : " is-empty"}`}>
             <thead><tr>{columns.map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
             <tbody>{rows.length ? rows.map(([key, values]) => <tr key={key}>{values.map((value, index) => <td key={columns[index]}

@@ -7,13 +7,15 @@ import {Dashboard} from "../features/dashboard/dashboard";
 import {Finance} from "../features/finance-setup/finance";
 import {Members} from "../features/members/members";
 import {MemberScreen} from "../features/members/memberScreen";
+import {Records} from "../features/records/records";
 import {Reporting} from "../features/reporting/reporting";
 import {staffRequest} from "../shared/api/staffRequest";
 import {StaffShell} from "./shell";
 
 const screens = {
     accounts: Accounts, configuration: Configuration, contributionScreen: ContributionScreen,
-    dashboard: Dashboard, finance: Finance, members: Members, memberScreen: MemberScreen, reporting: Reporting,
+    dashboard: Dashboard, finance: Finance, members: Members, memberScreen: MemberScreen,
+    records: Records, reporting: Reporting,
 };
 const root = document.getElementById("staff-root");
 const marker = document.getElementById("staff-style-boundary");

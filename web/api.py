@@ -15,7 +15,9 @@ from excel_uploads.web_api import router as contributions_router
 from reports.web_api import router as reports_router
 from notifications.web_api import router as notifications_router
 from audit_logs.web_api import router as audit_router
+from members.models import Member
 from members.web_details import router as own_details_router
+from members.web_records import router as own_records_router
 from members.web_editor import router as members_router
 from web.context_processors import current_workspace, staff_capabilities
 from web.navigation import staff_navigation
@@ -139,6 +141,7 @@ web_api.add_router("/members", members_router)
 web_api.add_router("/configuration", configuration_router)
 web_api.add_router("/accounts", accounts_router)
 web_api.add_router("/accounts", own_details_router)
+web_api.add_router("/my-records", own_records_router)
 web_api.add_router("/finance-setup", finance_router)
 web_api.add_router("/contributions", contributions_router)
 web_api.add_router("/reports", reports_router)
@@ -162,9 +165,10 @@ def session(request):
 
 
 def session_payload(request, access):
-    """Serialize shell identity without expanding staff-only navigation."""
+    """Serialize shell identity, adding own records for accounts with a member record."""
     user = request.user
     workspace = current_workspace(request)
+    access = {**access, "own_records": Member.objects.filter(user=user).exists()}
     return {
         "user": {
             "name": user.full_name or user.username,

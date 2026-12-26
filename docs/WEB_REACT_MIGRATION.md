@@ -3,6 +3,8 @@
 React owns the browser interface. Django owns authentication, authorization,
 church scope, validation, persistence, and business rules. Serve both from the
 same origin. Keep the Flutter bearer-token API at `/api/v1/` unchanged.
+See the [frontend folder guide](../frontend/README.md) for source ownership
+and build entry points.
 
 ## Current state and migration order
 

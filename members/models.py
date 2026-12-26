@@ -123,3 +123,25 @@ class Member(models.Model):
         """Return the member name and Bahasha number."""
 
         return f"{self.user.full_name} ({self.bahasha_number})"
+
+
+class ApplicationAccessCode(models.Model):
+    """Current verification code for one application and delivery channel."""
+
+    class Channel(models.TextChoices):
+        """Supported ways to deliver a pending application code."""
+
+        OFFICE = "office", "Church office"
+        EMAIL = "email", "Email"
+
+    member = models.ForeignKey(Member, on_delete=models.CASCADE, related_name="application_access_codes")
+    channel = models.CharField(max_length=6, choices=Channel, default=Channel.OFFICE)
+    digest = models.CharField(max_length=64)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    used_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("member", "channel"), name="one_application_code_per_channel"),
+        ]

@@ -2,7 +2,7 @@
   "name": "bahasha-web",
   "private": true,
   "scripts": {
-    "build": "esbuild src/registration.jsx src/login.jsx src/recovery.jsx src/staff/dashboard.jsx src/staff/members.jsx src/staff/memberScreen.jsx src/staff/configuration.jsx src/staff/accounts.jsx src/staff/finance.jsx src/staff/contributionScreen.jsx src/staff/reporting.jsx --bundle --minify --define:process.env.NODE_ENV=\"'production'\" --entry-names=[name] --outdir=dist/frontend"
+    "build": "node build.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.94.0",

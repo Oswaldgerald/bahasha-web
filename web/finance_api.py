@@ -16,6 +16,7 @@ from contribution_weeks.querysets import current_week_first
 from contribution_weeks.services import generate_weeks, lock_church_periods, set_week_availability
 from financial_years.models import FinancialYear
 from web.access import CHURCH_ADMIN_ROLES, FINANCE_MANAGEMENT_ROLES, scope_queryset_to_church
+from web.finance_missing import MissingSetup, missing_setup
 from web.form_specs import FieldSpec, error_payload, form_spec
 from web.forms import ContributionWeekForm, FinancialYearForm, GenerateWeeksForm, MemberAnnualTargetForm
 from web.pagination import paginate_queryset
@@ -74,6 +75,7 @@ class Editor(Schema):
     fields: dict[str, FieldSpec]
     cancel_url: str
     sundays: dict[str, int] = {}
+    missing: dict[str, MissingSetup] = {}
 
 
 class Row(Schema):
@@ -181,12 +183,13 @@ def setup_form(actor, kind, data=None, instance=None, *, member=None, church=Non
     return form
 
 
-def editor_payload(form, kind):
+def editor_payload(form, kind, actor):
     """Publish scoped options and existing values for rendering."""
     return {
         "fields": {name: form_spec(form, name, field) for name, field in form.fields.items()},
         "cancel_url": reverse(SETUPS[kind].routes[0]),
         "sundays": form.pledge_preview_periods() if kind == "annual-targets" and not form.instance.pk else {},
+        "missing": missing_setup(form, actor),
     }
 
 
@@ -254,7 +257,7 @@ def finance_directory(request, kind: Kind, q: str = "", status: str = "", page: 
 def finance_create_form(request, kind: Kind, church: str | None = None, member: str | None = None):
     """Return finance create options, including an optional scoped member prefill."""
     require_setup_access(request.user, kind)
-    return editor_payload(setup_form(request.user, kind, church=church, member=member), kind)
+    return editor_payload(setup_form(request.user, kind, church=church, member=member), kind, request.user)
 
 
 @router.get("/{kind}/{int:pk}/form/", response={200: Editor, **READ_ERRORS})
@@ -262,7 +265,7 @@ def finance_edit_form(request, kind: Kind, pk: int):
     """Return an authorized finance record's form values."""
     require_setup_access(request.user, kind)
     instance = get_record(request.user, kind, pk)
-    return editor_payload(setup_form(request.user, kind, instance=instance), kind)
+    return editor_payload(setup_form(request.user, kind, instance=instance), kind, request.user)
 
 
 @transaction.atomic
@@ -304,7 +307,7 @@ def finance_update(request, kind: Kind, pk: int, payload: FormInput):
 def finance_generate_form(request, church: str | None = None):
     """Return the scoped church and year options for week generation."""
     require_setup_access(request.user, "weeks")
-    return editor_payload(setup_form(request.user, "weeks", church=church, generate=True), "weeks")
+    return editor_payload(setup_form(request.user, "weeks", church=church, generate=True), "weeks", request.user)
 
 
 @router.post("/weeks/generate/", response={200: Result, **WRITE_ERRORS})

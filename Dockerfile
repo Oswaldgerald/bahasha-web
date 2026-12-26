@@ -26,6 +26,7 @@ FROM node:24-slim AS frontend
 WORKDIR /frontend
 COPY frontend/package*.json ./
 RUN npm ci
+COPY frontend/build.mjs ./
 COPY frontend/src ./src
 RUN npm run build
 

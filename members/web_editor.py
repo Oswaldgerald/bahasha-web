@@ -12,7 +12,8 @@ from members.csv_io import (
     MAX_MEMBER_CSV_ROWS, MEMBER_CSV_HEADERS, REQUIRED_MEMBER_CSV_HEADERS,
     MemberCsvError, MemberCsvImportError, import_members_csv, write_members_csv,
 )
-from members.forms import MemberCreateForm, MemberCsvUploadForm, MemberEditForm
+from members.csv_forms import MemberCsvUploadForm
+from members.forms import MemberCreateForm, MemberEditForm
 from members.web_api import MemberError, require_member_access, router
 from web.access import workspace_church_id
 from web.context_processors import current_workspace
@@ -26,6 +27,7 @@ class Editor(Schema):
     picture_url: str | None
     cancel_url: str
     groups_url: str
+    check_url: str
 
 
 class Saved(Schema):
@@ -92,6 +94,8 @@ def editor_payload(actor, member=None, church=None):
         if member and member.user.profile_picture else None,
         "cancel_url": reverse("web_member_detail", args=[member.pk]) if member else reverse("web_members"),
         "groups_url": reverse("web_church_groups"),
+        "check_url": reverse("web-api-v1:member_update_check", args=[member.pk])
+        if member else reverse("web-api-v1:member_create_check"),
     }
 
 
@@ -123,13 +127,15 @@ def member_edit_options(request, member_id: int, church: str | None = None):
     return editor_payload(request.user, editable_member(request.user, member_id), church)
 
 
+def submitted_form(request, member=None):
+    """Bind the submission to the create or edit form for this member."""
+    form_type = MemberEditForm if member else MemberCreateForm
+    return form_type(request.POST, request.FILES, member=member, request_user=request.user)
+
+
 def save_form(request, member=None):
     """Validate, save, and audit one multipart staff submission."""
-    kwargs = {"request_user": request.user}
-    if member:
-        form = MemberEditForm(request.POST, request.FILES, member=member, **kwargs)
-    else:
-        form = MemberCreateForm(request.POST, request.FILES, **kwargs)
+    form = submitted_form(request, member)
     if not form.is_valid():
         return 422, error_payload(form)
     try:
@@ -167,6 +173,21 @@ def member_create(request):
 def member_update(request, member_id: int):
     """Update a scoped member with optional photo replacement or removal."""
     return save_form(request, editable_member(request.user, member_id, lock=True))
+
+
+@router.post("/form/check/", response={200: FormErrors, 401: MemberError, 403: MemberError},
+             openapi_extra=multipart_schema(MemberCreateForm))
+def member_create_check(request):
+    """Report the errors in a partly completed Add Member form without saving."""
+    require_member_access(request.user)
+    return error_payload(submitted_form(request))
+
+
+@router.post("/{int:member_id}/form/check/", response={200: FormErrors, 401: MemberError, 403: MemberError, 404: MemberError},
+             openapi_extra=multipart_schema(MemberEditForm))
+def member_update_check(request, member_id: int):
+    """Report the errors in a partly completed Edit Member form without saving."""
+    return error_payload(submitted_form(request, editable_member(request.user, member_id)))
 
 
 def require_csv_access(actor):

@@ -206,6 +206,11 @@ EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", default=True)
 EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", default=False)
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Bahasha <noreply@localhost>")
+APPLICATION_EMAIL_VERIFICATION = env_bool("BAHASHA_APPLICATION_EMAIL_VERIFICATION", default=False)
+if APPLICATION_EMAIL_VERIFICATION and not DEBUG and (
+    EMAIL_BACKEND != "django.core.mail.backends.smtp.EmailBackend" or EMAIL_HOST in {"", "localhost", "smtp.example.com"}
+):
+    raise ImproperlyConfigured("Application email verification requires a configured SMTP backend in production.")
 
 # Payment provider requests are server-to-server. Keep all provider credentials out
 # of the mobile application and enable the public payment flow only after sandbox

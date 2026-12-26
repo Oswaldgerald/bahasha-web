@@ -1,14 +1,15 @@
-from uuid import uuid4
-
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from audit_logs.services import create_audit_log
 from members.access import manageable_member_for_user
 from users.models import User
 
+from .bahasha_numbers import next_number
 from .models import Member
+
+REGISTRATION_ATTEMPTS = 3
 
 
 def validate_church_groups(church, church_groups):
@@ -69,16 +70,21 @@ def create_member(data, *, profile=None):
     return member
 
 
+@transaction.atomic
 def register_member(data, *, profile):
     """Create a pending account with a generated Bahasha number."""
-    return create_member(
-        {
-            **data,
-            "approval_status": "PENDING",
-            "bahasha_number": f"REG-{uuid4().hex.upper()}",
-        },
-        profile=profile,
-    )
+    for attempt in range(1, REGISTRATION_ATTEMPTS + 1):
+        number = next_number()
+        try:
+            return create_member(
+                {**data, "approval_status": "PENDING", "bahasha_number": number},
+                profile=profile,
+            )
+        except (IntegrityError, ValidationError):
+            # Staff can assign the same number by hand while this one is being saved.
+            taken = Member.objects.filter(bahasha_number=number).exists()
+            if not taken or attempt == REGISTRATION_ATTEMPTS:
+                raise
 
 
 @transaction.atomic

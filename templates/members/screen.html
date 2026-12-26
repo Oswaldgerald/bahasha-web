@@ -1,16 +1,14 @@
 {% extends "staff/react.html" %}
 {% load static %}
 {% block screen_assets %}
-    <link rel="stylesheet" href="{% static 'vendor/choices/choices.min.css' %}">
-    <link rel="stylesheet" href="{% static 'css/forms.css' %}">
-    <link rel="stylesheet" href="{% static 'css/members.css' %}">
-    <link rel="stylesheet" href="{% static 'css/member-card.css' %}">
-    <link rel="stylesheet" href="{% static 'css/printing.css' %}">
-    <script src="{% static 'vendor/choices/choices.min.js' %}" defer></script>
-    <script src="{% static 'frontend/memberScreen.js' %}" defer></script>
+    <link rel="stylesheet" data-staff-style href="{% static 'css/forms.css' %}">
+    <link rel="stylesheet" data-staff-style href="{% static 'css/members.css' %}">
+    <link rel="stylesheet" data-staff-style href="{% static 'css/group-choices.css' %}">
+    <link rel="stylesheet" data-staff-style href="{% static 'css/member-card.css' %}">
+    <link rel="stylesheet" data-staff-style href="{% static 'css/printing.css' %}">
 {% endblock %}
 {% block screen_mount %}
-<div id="staff-root" data-mode="{{ mode }}" data-page-title="{{ current_page.title }}"
+<div id="staff-root" data-screen="memberScreen" data-mode="{{ mode }}" data-page-title="{{ current_page.title }}" data-page-icon="{{ current_page.icon }}"
      data-session-url="{% url 'web-api-v1:session' %}" data-url="{{ data_url }}"
      data-submit-url="{{ submit_url }}" data-login-url="{% url 'login' %}?next={{ request.path|urlencode }}">
     <main class="staff-bootstrap" role="status">Loading&hellip;</main>

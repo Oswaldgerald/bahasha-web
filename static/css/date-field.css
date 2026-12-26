@@ -28,6 +28,18 @@
     cursor: pointer;
 }
 
+.date-field-problem {
+    grid-row: 2;
+    margin: 6px 0 0;
+    color: var(--color-danger, #b42318);
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.date-field-problem:empty {
+    display: none;
+}
+
 .date-field-picker svg {
     width: 18px;
     height: 18px;
@@ -48,7 +60,7 @@
 }
 
 .date-field > input[aria-invalid="true"] {
-    border-color: var(--color-danger);
+    border-color: var(--color-danger, #b42318);
 }
 
 .date-calendar {

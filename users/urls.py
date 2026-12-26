@@ -13,6 +13,7 @@ urlpatterns = [
     path("register/", member_views.member_registration, name="member_registration"),
     path("web-api/members/register/", member_views.member_registration_create, name="web_member_registration_create"),
     path("register/membership/", member_views.member_registration_lookup, name="member_registration_lookup"),
+    path("register/application/email-code/", application_access.email_code, name="member_application_email_code"),
     path("register/application/verify/", application_access.verify_code, name="member_application_verify"),
     path("register/application/update/", application_access.update_application, name="member_application_update"),
     path("web/members/<int:member_id>/application-code/", application_access.issue_code, name="member_application_code"),

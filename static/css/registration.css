@@ -340,6 +340,7 @@
 .reg-lookup-identifiers input { accent-color: var(--reg-primary); }
 
 .reg-pending-application { margin-top: 16px; }
+.reg-email-delivery { margin: 12px 0 16px; }
 .reg-application-editor {
     display: grid;
     gap: 20px;

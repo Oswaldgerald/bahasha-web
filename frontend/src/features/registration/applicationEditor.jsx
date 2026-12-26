@@ -1,12 +1,12 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from "react";
 import {ArrowLeft, ArrowRight, Save} from "lucide-react";
-import {EDUCATION_STEP, RESIDENCE_STEP, STEPS} from "./steps";
+import {ADDRESS_FIELDS, EDUCATION_STEP, RESIDENCE_STEP, STEPS} from "./steps";
 import {EducationControl, SkillsControl} from "./educationControls";
 
 const sections = [
     {...STEPS[0], sw: "Personal details"},
     STEPS[EDUCATION_STEP],
-    {title: "Residence", sw: "Makazi", fields: STEPS[RESIDENCE_STEP].fields},
+    {title: "Residence", sw: "Makazi", fields: [...STEPS[RESIDENCE_STEP].fields, ...ADDRESS_FIELDS]},
 ];
 
 function ApplicationField({definition, field, messages}) {
@@ -90,7 +90,7 @@ export function ApplicationEditor({fields, busy, errors, onSubmit, onCancel}) {
     }
 
     return <form id="pending-application-editor" className="reg-application-editor" onSubmit={submit} noValidate>
-        <h3>Edit application <small lang="sw">Hariri ombi</small></h3>
+        <h3>Edit details <small lang="sw">Hariri taarifa</small></h3>
         <ol className="reg-application-progress" aria-label="Application sections" role="list">
             {visibleSections.map((section, index) =>
                 <li key={section.title} aria-current={index === step ? "step" : undefined}

@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -42,6 +43,9 @@ def member_registration(request):
         "loginUrl": reverse("login"),
         "memberLoginUrl": reverse("login", query={"next": f"{page_url}?tab=existing"}),
         "lookupUrl": reverse("member_registration_lookup"),
+        "emailApplicationCodeUrl": (
+            reverse("member_application_email_code") if settings.APPLICATION_EMAIL_VERIFICATION else None
+        ),
         "verifyApplicationUrl": reverse("member_application_verify"),
         "updateApplicationUrl": reverse("member_application_update"),
         "csrfToken": get_token(request),

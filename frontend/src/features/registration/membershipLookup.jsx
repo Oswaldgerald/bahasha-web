@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { LogIn, Mail, MessageSquareText, Search } from "lucide-react";
+import { LogIn, Search } from "lucide-react";
 import { NETWORK_ERROR } from "./submission";
 import { PendingApplication } from "./pendingApplication";
 import { MembershipResult } from "./membershipResult";
@@ -27,29 +27,15 @@ function saveDraft(draft) {
     }
 }
 
-function VerificationOptions() {
-    return <fieldset className="reg-lookup-verification" disabled>
-        <legend>Verification method <small lang="sw">Njia ya uthibitisho</small></legend>
-        <div className="reg-lookup-channels">
-            {[[Mail, "Email"], [MessageSquareText, "SMS"]].map(([Icon, label]) =>
-                <label key={label}>
-                    <input type="radio" name="verification_channel" value={label.toLowerCase()} />
-                    <Icon aria-hidden="true" />
-                    <span>{label} <small>Not available yet</small></span>
-                </label>
-            )}
-        </div>
-    </fieldset>;
-}
-
 export function MembershipLookup({ config }) {
     const [{ kind, value }, setIdentifier] = useState(readDraft);
     const [member, setMember] = useState(null);
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
-    const verificationForm = useRef(null);
-    const applicationResult = useRef(null);
+    const [sessionExpired, setSessionExpired] = useState(false);
+    const verification = useRef(null);
     const byPhone = kind === PHONE;
+    const canVerify = !config.signedIn && (byPhone || Boolean(config.emailApplicationCodeUrl));
 
     useEffect(() => {
         if (config.signedIn) saveDraft(null);
@@ -69,14 +55,9 @@ export function MembershipLookup({ config }) {
             setError(byPhone ? "Enter your registered phone number." : "Enter your Bahasha number.");
             return;
         }
-        function signIn() {
-            saveDraft({ kind, value: enteredNumber });
-            window.location.assign(config.memberLoginUrl);
-        }
         if (!config.signedIn) {
-            if (!byPhone) signIn();
-            else if (verificationForm.current) verificationForm.current.requestSubmit();
-            else applicationResult.current?.focus();
+            if (canVerify) verification.current?.search();
+            else setError("Email verification is unavailable. Sign in to check your membership, or use your registered phone number and a church-office code for a pending application.");
             return;
         }
         setBusy(true);
@@ -91,7 +72,8 @@ export function MembershipLookup({ config }) {
                 body,
             });
             if (response.status === 401) {
-                signIn();
+                setError("Your session has expired. Sign in again to check your membership.");
+                setSessionExpired(true);
                 return;
             }
             const data = await response.json();
@@ -132,16 +114,14 @@ export function MembershipLookup({ config }) {
                     <Search aria-hidden="true" />
                 </button>
             </div>
-            {!config.signedIn && <>
-                {!byPhone && <VerificationOptions />}
-                {!byPhone && <button className="reg-btn reg-btn-filled" type="submit">
-                    <LogIn aria-hidden="true" /> Sign in to check
-                </button>}
-            </>}
         </form>
-        {!config.signedIn && byPhone && <PendingApplication key={value} config={config} phone={value}
-            verificationForm={verificationForm} resultRef={applicationResult} />}
-        {!config.signedIn && !byPhone && <p>Still waiting for approval? Search by your registered phone number.</p>}
+        {canVerify && <PendingApplication key={kind + ":" + value} ref={verification}
+            config={config} kind={kind} value={value} />}
+        {(sessionExpired || !config.signedIn && !byPhone) && <p>
+            <a className="reg-btn reg-btn-outlined" href={config.memberLoginUrl}
+            onClick={() => saveDraft(value.trim() ? {kind, value: value.trim()} : null)}>
+            <LogIn aria-hidden="true" /> Sign in to check
+        </a></p>}
         {error && <p role="alert" className="reg-lookup-error">{error}</p>}
         {member && <div className="reg-lookup-result">
             <MembershipResult record={member} identifier={member.number} identifierLabel="Bahasha number" editUrl={member.editUrl} />

@@ -37,6 +37,12 @@ internet. The launch Compose override publishes Gunicorn on loopback only.
 5. Set a real SMTP host, username, password and verified `DEFAULT_FROM_EMAIL`.
    Enable exactly one of `EMAIL_USE_TLS` or `EMAIL_USE_SSL` per the relay.
    The console email backend is not allowed in the launch profile.
+   To let members and pending applicants request verification codes by email, set
+   `BAHASHA_APPLICATION_EMAIL_VERIFICATION=True` after confirming SMTP delivery.
+   On Registration > Existing Member, search by Bahasha number or registered
+   phone using a test record with an email on file, then enter the code.
+   Keep shared Redis rate limiting enabled. Email verification does not approve
+   membership, and the church-office option remains available.
    Keep `PAYMENTS_ENABLED=False` and `PAYMENT_PROVIDER_MODE=live`.
 
 ## Start and verify

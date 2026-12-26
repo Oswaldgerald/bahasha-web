@@ -19,6 +19,7 @@ POLICIES = {
     "setup_confirm": (600, 30, None),
     "staff_mail": (900, 30, 4),
     "application_issue": (900, 30, 4),
+    "application_email": (900, 12, 3),
     "application_verify": (900, 30, 10),
 }
 

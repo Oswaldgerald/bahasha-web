@@ -31,11 +31,7 @@
 }
 
 #staff-root .staff-bootstrap[role="status"] {
-    position: fixed;
-    inset: 0;
-    z-index: 1000;
     box-sizing: border-box;
-    background: var(--color-page);
     gap: 14px;
     align-items: center;
     flex-direction: column;
@@ -44,9 +40,27 @@
     text-align: center;
 }
 
+/* Only the first load covers the window; the shell is not on screen yet. */
+#staff-root > .staff-bootstrap[role="status"] {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: var(--color-page);
+}
+
+/* Later screens load beside the sidebar, and quick ones show no loader. */
+#staff-root .page-content .staff-bootstrap[role="status"] {
+    animation: staff-loader-appear 1ms 200ms backwards;
+    min-height: 60vh;
+}
+
 .staff-bootstrap[role="status"]::before {
     --cross-height: 96px;
     content: "";
+}
+
+@keyframes staff-loader-appear {
+    from { visibility: hidden; }
 }
 
 @keyframes cross-loader-fill {

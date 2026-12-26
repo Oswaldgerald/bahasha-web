@@ -111,6 +111,8 @@ def update_member(member, data, *, profile=None):
     member.gender = data.get("gender") or None
     member.marital_status = data.get("marital_status") or None
     member.demographics = data.get("demographics") or ""
+    if data["approval_status"] == "REJECTED" != member.approval_status:
+        member.last_rejected_at = timezone.now()
     member.approval_status = data["approval_status"]
     member.is_active = data["is_active"] and is_approved
     for name, value in (profile or {}).items():
@@ -159,12 +161,13 @@ def reject_member(member):
     """Reject a member and make the membership unavailable for sign-in."""
 
     member.approval_status = "REJECTED"
+    member.last_rejected_at = timezone.now()
     member.approved_at = None
     member.is_active = False
     member.user.is_active = False
     member.user.save(update_fields=["is_active", "updated_at"])
     member.save(
-        update_fields=["approval_status", "approved_at", "is_active", "updated_at"]
+        update_fields=["approval_status", "approved_at", "last_rejected_at", "is_active", "updated_at"]
     )
     return member
 

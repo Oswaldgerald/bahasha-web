@@ -84,13 +84,14 @@ class SessionAuthenticationTests(TestCase):
 
         self.assertEqual(counts[0], counts[1])
 
-    def test_rejected_member_gets_generic_error(self):
+    def test_rejected_member_is_told_they_can_register_again(self):
         self.create_applicant("REJECTED")
 
         response = self.sign_in({"username": "applicant", "password": "strong-test-password"})
 
-        self.assertEqual(response.status_code, 401)
-        self.assertEqual(response.json(), {"error": "Invalid username or password."})
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("register again", response.json()["error"])
+        self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_login_without_remember_me_expires_at_browser_close(self):
         self.sign_in(

@@ -446,6 +446,13 @@
     padding-bottom: 16px;
 }
 
+.reg-photo-problem {
+    color: #b42318;
+    font-size: 13px;
+    line-height: 1.45;
+    margin: 0;
+}
+
 .reg-errors {
     color: #b42318;
     font-size: 13px;

@@ -13,7 +13,9 @@ from ninja.errors import HttpError
 
 from audit_logs.services import create_audit_log
 from members.web_details import own_details_url
-from users.account_services import TargetedPasswordResetForm, deliver_password_reset, user_queryset_for_user
+from users.account_services import (
+    TargetedPasswordResetForm, deliver_password_reset, save_own_profile, user_queryset_for_user,
+)
 from users.account_setup import can_set_up_account, send_account_setup
 from users.forms import ProfileUpdateForm, UserCreateForm, UserForm
 from users.models import User
@@ -148,6 +150,7 @@ PHOTO_BODY = {"requestBody": {"required": True, "content": {"multipart/form-data
     "type": "object", "properties": {
         "full_name": {"type": "string"}, "phone_country_code": {"type": "string"},
         "phone_number": {"type": "string"}, "remove_picture": {"type": "string"},
+        "email": {"type": "string"}, "current_password": {"type": "string"},
         "profile_picture": {"type": "string", "format": "binary"},
     },
 }}}}}
@@ -335,7 +338,7 @@ def account_profile_update(request):
     if not form.is_valid():
         return 422, error_payload(form)
     try:
-        form.save()
+        save_own_profile(request, form)
     except IntegrityError:
         return 409, {"detail": "The phone number is already in use."}
     return {"redirect": reverse("web_profile")}

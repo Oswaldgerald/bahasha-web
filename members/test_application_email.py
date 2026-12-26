@@ -54,9 +54,11 @@ class ApplicationEmailTests(TestCase):
         self.assertEqual(self.client.post(self.verify, payload).status_code, 400)
         self.assertNotIn("_auth_user_id", self.client.session)
         self.assertEqual(self.client.post(self.update, {
-            "full_name": "Corrected Name", "edit_token": verified["editToken"],
+            "full_name": "Corrected Name", "residence_street": "Shekilango",
+            "residence_house_number": "12B", "edit_token": verified["editToken"],
         }).status_code, 200)
         self.member.refresh_from_db()
+        self.assertEqual((self.member.residence_street, self.member.residence_house_number), ("Shekilango", "12B"))
         self.assertEqual(self.member.approval_status, "PENDING")
         self.assertFalse(self.member.user.is_active)
 

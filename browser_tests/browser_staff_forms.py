@@ -206,6 +206,32 @@ class StaffFormTests(BrowserTestCase):
         self.page.get_by_role("link", name="Add a financial year").click()
         self.page.wait_for_url("**" + reverse("web_financial_year_create"))
 
+    def test_member_changes_their_email_with_their_password(self):
+        user = create_staff(self.church, "MEMBER", "+255700000205")
+        user.set_password("Synthetic-Pass-2026")
+        user.save()
+        Member.objects.create(user=user, church=self.church, bahasha_number="BT-4", approval_status="APPROVED")
+        self.visit("web_profile", user)
+        self.page.locator("#account-email").fill("member@example.com")
+        self.page.get_by_role("button", name="Save Changes").click()
+        self.see(self.page.get_by_text("Enter your current password to change your email."))
+        self.page.locator("#account-current_password").fill("Synthetic-Pass-2026")
+        self.page.get_by_role("button", name="Save Changes").click()
+        self.see(self.page.get_by_text("Profile saved."))
+        expect(self.page.locator("#account-current_password")).to_have_value("")
+        user.refresh_from_db()
+        self.assertEqual(user.email, "member@example.com")
+        self.snap("profile-email")
+
+    def test_rejected_before_is_shown_in_the_approval_queue(self):
+        Member.objects.create(
+            user=create_staff(self.church, "MEMBER", "+255700000206"), church=self.church, bahasha_number="BT-5",
+            approval_status="PENDING", is_active=False, last_rejected_at=timezone.now(),
+        )
+        self.visit("web_member_approvals")
+        self.see(self.page.get_by_text("Rejected before"))
+        self.snap("rejected-before")
+
     def test_member_updates_their_own_details(self):
         user = create_staff(self.church, "MEMBER", "255700000203")
         member = Member.objects.create(

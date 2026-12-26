@@ -1,8 +1,9 @@
-import React, {useEffect, useImperativeHandle, useRef, useState} from "react";
+import React, {useEffect, useImperativeHandle, useMemo, useRef, useState} from "react";
 import {KeyRound, Mail} from "lucide-react";
 import {NETWORK_ERROR} from "./submission";
 import {MembershipResult} from "./membershipResult";
 import {ApplicationEditor} from "./applicationEditor";
+import {draftFrom, draftKeptMessage, needsVerification, withDraft} from "./applicationDraft";
 import {sendButtonLabel, useResendCountdown} from "./resendCountdown";
 
 async function post(url, token, body) {
@@ -22,10 +23,13 @@ export function PendingApplication({config, kind, value, ref}) {
     const [message, setMessage] = useState("");
     const [record, setRecord] = useState(null);
     const [editing, setEditing] = useState(false);
+    const [draft, setDraft] = useState(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [errors, setErrors] = useState({});
     const [saved, setSaved] = useState(false);
+
+    const editorFields = useMemo(() => record && withDraft(record.fields, draft), [record, draft]);
 
     useEffect(() => {if (record) resultRef.current?.focus();}, [record]);
     useEffect(() => {
@@ -69,37 +73,14 @@ export function PendingApplication({config, kind, value, ref}) {
         }
     }
 
-    async function submit(event, verify) {
-        event.preventDefault();
-        if (busy || sending) return;
-        const body = new FormData(event.currentTarget);
-        if (verify) {
-            body.set(kind, value.trim());
-            body.set("channel", channel);
-        } else if (record?.editToken) body.set("edit_token", record.editToken);
+    async function send(url, body, onResponse) {
         setBusy(true);
         setError("");
         setErrors({});
         setSaved(false);
         setMessage("");
         try {
-            const [response, data] = await post(
-                verify ? config.verifyApplicationUrl : config.updateApplicationUrl, config.csrfToken, body,
-            );
-            if (response.ok) {
-                setRecord(data);
-                setEditing(false);
-                setSaved(!verify);
-            } else if (data.errors) {
-                setErrors(data.errors);
-                setError("Check the highlighted fields.");
-            } else {
-                if (!verify && [403, 409].includes(response.status)) {
-                    setEditing(false);
-                    setRecord(null);
-                }
-                setError(data.error || NETWORK_ERROR);
-            }
+            onResponse(...await post(url, config.csrfToken, body));
         } catch {
             setError(NETWORK_ERROR);
         } finally {
@@ -107,8 +88,63 @@ export function PendingApplication({config, kind, value, ref}) {
         }
     }
 
+    function showVerified(response, data) {
+        if (!response.ok) {
+            setError(data.error || NETWORK_ERROR);
+            return;
+        }
+        setRecord(data);
+        setEditing(Boolean(draft) && Object.keys(data.fields).length > 0);
+    }
+
+    function verify(event) {
+        event.preventDefault();
+        if (busy || sending) return;
+        const body = new FormData(event.currentTarget);
+        body.set(kind, value.trim());
+        body.set("channel", channel);
+        send(config.verifyApplicationUrl, body, showVerified);
+    }
+
+    function showSaved(data) {
+        setRecord(data);
+        setDraft(null);
+        setEditing(false);
+        setSaved(true);
+    }
+
+    function showRefused(response, data, body) {
+        if (data.errors) {
+            setErrors(data.errors);
+            setError("Check the highlighted fields.");
+        } else if (needsVerification(response)) {
+            setDraft(draftFrom(body, record.fields));
+            setEditing(false);
+            setRecord(null);
+            setError(draftKeptMessage(data.error));
+        } else setError(data.error || NETWORK_ERROR);
+    }
+
+    function save(event) {
+        event.preventDefault();
+        if (busy) return;
+        const body = new FormData(event.currentTarget);
+        if (record.editToken) body.set("edit_token", record.editToken);
+        send(config.updateApplicationUrl, body, (response, data) => {
+            if (response.ok) showSaved(data);
+            else showRefused(response, data, body);
+        });
+    }
+
+    function cancelEditing() {
+        setDraft(null);
+        setEditing(false);
+        setError("");
+        setErrors({});
+    }
+
     return <div className="reg-pending-application">
-        {!record ? <form ref={verificationForm} onSubmit={event => submit(event, true)}>
+        {!record ? <form ref={verificationForm} onSubmit={verify}>
             {config.emailApplicationCodeUrl && <>
                 <fieldset className="reg-lookup-verification reg-lookup-identifiers" disabled={busy || sending}>
                     <legend>Verification method <small lang="sw">Njia ya uthibitisho</small></legend>
@@ -144,12 +180,9 @@ export function PendingApplication({config, kind, value, ref}) {
                 identifierLabel={byPhone ? "Registered phone number" : "Bahasha number"}
                 onEdit={Object.keys(record.fields).length ? () => setEditing(true) : undefined} editing={editing} />
             {saved && <p role="status">Details saved.</p>}
-            {editing && <ApplicationEditor fields={record.fields} busy={busy} errors={errors}
-                onSubmit={event => submit(event, false)} onCancel={() => {
-                    setEditing(false);
-                    setError("");
-                    setErrors({});
-                }} />}
+            {editing && draft && <p role="status">Your unsaved changes are back. Check them, then save. <small lang="sw">Mabadiliko yako yamerudishwa. Yakague, kisha hifadhi.</small></p>}
+            {editing && <ApplicationEditor fields={editorFields} busy={busy} errors={errors}
+                onSubmit={save} onCancel={cancelEditing} />}
         </div>}
         {error && <p className="reg-lookup-error" role="alert">{error}</p>}
     </div>;

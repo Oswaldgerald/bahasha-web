@@ -1,9 +1,10 @@
 import React from "react";
 import {
-    DateControl, FileControl, PasswordControl, SelectControl, SwitchControl, TextControl, TextareaControl, TileControl,
+    DateControl, PasswordControl, SelectControl, SwitchControl, TextControl, TextareaControl, TileControl,
 } from "./controls";
 import { AFTER_BIRTH } from "../../shared/forms/memberDates";
 import { EducationControl, SkillsControl } from "./educationControls";
+import { FileControl } from "./photoControl";
 import { GroupsControl } from "./groupsControl";
 
 const SEARCHABLE = new Set(["church", "jumuiya", "phone_country_code"]);

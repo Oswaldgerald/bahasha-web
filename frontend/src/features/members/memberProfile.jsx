@@ -84,6 +84,7 @@ export function MemberProfile({member, refresh}) {
             <Detail title="Account Status" sw="Hali ya akaunti" edit={edit("login-account")} items={[
                 ["Username", member.username], ["Account", member.is_active ? "Active" : "Inactive"], ["Approval", member.approval_label],
                 ["Approved on", date(member.approved_at) || "Not yet approved"], ["Member since", date(member.submitted_at)],
+                ...(member.last_rejected_at ? [["Last rejected on", date(member.last_rejected_at)]] : []),
             ]}>{member.review_url && <div className="member-profile-actions">
                 <button className="member-action member-action-approve" type="button" disabled={busy} onClick={() => review("approve")}><Check aria-hidden="true" /> Approve</button>
                 <button className="member-action member-action-reject" type="button" disabled={busy} onClick={() => review("reject")}><X aria-hidden="true" /> Reject</button>

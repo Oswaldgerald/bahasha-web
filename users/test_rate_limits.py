@@ -60,7 +60,7 @@ class PublicAccountRateLimitTests(TestCase):
         self.assertEqual(len(mail.outbox), 4)
 
     def test_untrusted_headers_do_not_change_the_rate_limit_bucket(self):
-        for i in range(12):
+        for i in range(60):
             request = self.factory.post("/", REMOTE_ADDR="192.0.2.1", HTTP_X_REAL_IP=f"198.51.100.{i + 1}")
             self.assertIsNone(throttle_response(request, "registration"))
         self.assertEqual(throttle_response(request, "registration").status_code, 429)

@@ -35,6 +35,7 @@ class MemberRow(Schema):
     approval_label: str
     is_active: bool
     submitted_at: datetime
+    last_rejected_at: datetime | None
     detail_url: str
     edit_url: str | None
     review_url: str | None
@@ -90,7 +91,7 @@ def serialize_row(actor, member):
         "jumuiya": member.jumuiya.name if member.jumuiya else None,
         "bahasha_number": member.bahasha_number, "approval_status": member.approval_status,
         "approval_label": member.get_approval_status_display(), "is_active": member.is_active,
-        "submitted_at": member.created_at,
+        "submitted_at": member.created_at, "last_rejected_at": member.last_rejected_at,
         "detail_url": reverse("web_member_detail", args=args),
         "edit_url": reverse("web_member_edit", args=args) if manageable else None,
         "review_url": reverse("web-api-v1:member_review", args=args)

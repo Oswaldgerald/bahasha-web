@@ -49,7 +49,8 @@ class ApplicationUpdateForm(forms.ModelForm):
         fields = (
             "full_name", "gender", "marital_status", "birthplace", "education",
             "occupation", "workplace", "professional_skills", "residence_area",
-            "residence_neighborhood", "residence_directions",
+            "residence_neighborhood", "residence_street", "residence_house_number",
+            "residence_directions",
         )
 
     def __init__(self, *args, **kwargs):

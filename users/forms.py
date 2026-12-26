@@ -57,10 +57,19 @@ class UserForm(PhoneNumberFormMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self._set_phone_initial()
         self.initial["role"] = list(self.instance.system_roles)
+        self._original_username = self.instance.username
         self.fields["church"].queryset = Church.objects.filter(is_active=True)
         inherit_church_field(self, request_user)
         if self.fields["church"].disabled:
             self.fields["church"].required = True
+
+    def clean_username(self):
+        """Refuse a new name that differs from another only by capitals."""
+        username = self.cleaned_data["username"]
+        others = User.objects.filter(username__iexact=username).exclude(pk=self.instance.pk)
+        if username != self._original_username and others.exists():
+            raise forms.ValidationError("Username already exists.")
+        return username
 
     def clean_role(self):
         """Keep the primary role when retained and store the other selections."""
@@ -155,11 +164,19 @@ class ProfileUpdateForm(PhoneNumberFormMixin, forms.ModelForm):
 
     phone_country_code = country_code_field()
     remove_picture = forms.BooleanField(required=False)
+    current_password = forms.CharField(
+        required=False, strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+    )
 
     def __init__(self, *args, **kwargs):
-        """Initialize profile phone and picture-removal fields."""
+        """Initialize profile fields, offering email changes only to members."""
 
         super().__init__(*args, **kwargs)
+        self._original_email = self.instance.email
+        if not hasattr(self.instance, "member_profile"):
+            del self.fields["email"]
+            del self.fields["current_password"]
         self._original_picture_name = (
             self.instance.profile_picture.name
             if self.instance and self.instance.profile_picture
@@ -174,6 +191,25 @@ class ProfileUpdateForm(PhoneNumberFormMixin, forms.ModelForm):
             self.cleaned_data.get("profile_picture"),
             self.instance.profile_picture,
         )
+
+    def clean_email(self):
+        """Keep the stored address when an older page does not submit one."""
+
+        return self.cleaned_data["email"] if "email" in self.data else self._original_email
+
+    @property
+    def email_changed(self):
+        """Report whether a valid submission replaces the address on file."""
+
+        return self.cleaned_data.get("email", self._original_email) != self._original_email
+
+    def clean(self):
+        """Require the password to change where access codes and resets are sent."""
+
+        cleaned_data = super().clean()
+        if self.email_changed and not self.instance.check_password(cleaned_data.get("current_password") or ""):
+            self.add_error("current_password", "Enter your current password to change your email.")
+        return cleaned_data
 
     def save(self, commit=True):
         """Delete a removed picture from storage before saving profile changes."""
@@ -199,6 +235,7 @@ class ProfileUpdateForm(PhoneNumberFormMixin, forms.ModelForm):
             "full_name",
             "phone_country_code",
             "phone_number",
+            "email",
         ]
         widgets = {
             "profile_picture": forms.FileInput(

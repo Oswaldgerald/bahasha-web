@@ -13,16 +13,11 @@ from django.views.decorators.http import require_GET, require_POST
 from ninja.errors import HttpError
 
 from users.account_services import user_queryset_for_user
-from users.models import User
 from users.profile_pictures import profile_picture_response
 from users.rate_limits import throttle_response
+from users.sign_in import membership_notice, stored_username
 from users.web_api import perform_account_action
 from web.access import STAFF_DASHBOARD_ROLES, church_admin_required
-
-PENDING_MEMBERSHIP = (
-    "Your membership is still waiting for approval. "
-    "Contact your church office to have it approved, then sign in again."
-)
 
 
 def authenticated_home(user):
@@ -56,18 +51,6 @@ def login_view(request):
     )
 
 
-def has_pending_membership(username, password):
-    """Check whether correct credentials belong to a member awaiting approval."""
-    account = User.objects.filter(
-        username=username, is_active=False, member_profile__approval_status="PENDING",
-    ).first()
-    if account is None:
-        # Hash anyway so response time does not reveal which accounts are pending.
-        User().set_password(password)
-        return False
-    return account.check_password(password)
-
-
 @never_cache
 @require_POST
 def web_session_login(request):
@@ -83,11 +66,11 @@ def web_session_login(request):
 
     if limited := throttle_response(request, "login", data.get("username", "")):
         return limited
-    username, password = data.get("username", "").strip(), data.get("password", "")
+    username, password = stored_username(data.get("username", "").strip()), data.get("password", "")
     user = authenticate(request, username=username, password=password)
     if user is None:
-        if has_pending_membership(username, password):
-            return JsonResponse({"error": PENDING_MEMBERSHIP}, status=403)
+        if notice := membership_notice(username, password):
+            return JsonResponse({"error": notice}, status=403)
         return JsonResponse({"error": "Invalid username or password."}, status=401)
     login(request, user)
     request.session.set_expiry(None if data.get("remember_me") is True else 0)

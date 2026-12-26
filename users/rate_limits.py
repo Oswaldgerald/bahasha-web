@@ -13,7 +13,8 @@ logger = logging.getLogger(__name__)
 # Fixed windows, shared across workers when the Redis backend is configured.
 POLICIES = {
     "login": (60, 30, 8),
-    "registration": (600, 12, None),
+    # A congregation may register together from one shared connection.
+    "registration": (600, 60, None),
     "recovery": (900, 15, 4),
     "recovery_confirm": (600, 30, None),
     "setup_confirm": (600, 30, None),

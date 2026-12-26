@@ -2,15 +2,17 @@
 
 import os
 import re
+from io import BytesIO
 
 from django.core import mail
 from django.test import override_settings
 from django.urls import reverse
+from PIL import Image
 from playwright.sync_api import expect
 
 from churches.models import ChurchGroup
 from jumuiya.models import Jumuiya
-from members.models import Member
+from members.models import ApplicationAccessCode, Member
 from users.models import User
 
 from .base import MOBILE, BrowserTestCase, create_church
@@ -69,6 +71,47 @@ class ApplicationVerificationTests(BrowserTestCase):
         self.assert_fits_viewport()
         self.page.locator("#lookup-number").fill("B3125")
         expect(results).to_have_count(0)
+
+    def test_typed_edits_return_after_the_editing_time_runs_out(self):
+        church = create_church(1)
+        user = User.objects.create_user(
+            username="slow-member", full_name="Slow Member", phone_number="+255712000001",
+            email="member@example.com", church=church,
+        )
+        Member.objects.create(
+            user=user, church=church, bahasha_number="31", approval_status="APPROVED", is_active=True,
+        )
+        self.page.clock.install()
+        self.open(reverse("member_registration") + "?tab=existing")
+        self.page.locator("#lookup-number").fill("31")
+        self.page.get_by_role("button", name="Search membership").click()
+        self.enter_emailed_code()
+        self.page.get_by_role("button", name="Edit information").click()
+        self.page.locator("#application-occupation").fill("Fundi")
+        self.page.locator("#pending-application-editor").get_by_text("Diploma").click()
+        self.page.context.clear_cookies(name="sessionid")
+        self.page.get_by_role("button", name="Continue").click()
+        self.page.locator("#application-residence_area").fill("Sinza")
+        self.page.get_by_role("button", name="Save changes").click()
+        self.see(self.page.get_by_text("Your changes are kept."))
+        ApplicationAccessCode.objects.all().delete()
+        self.page.clock.run_for(61_000)
+        self.page.get_by_role("button", name="Send code by email").click()
+        self.enter_emailed_code()
+        self.see(self.page.get_by_text("Your unsaved changes are back."))
+        expect(self.page.locator("#application-occupation")).to_have_value("Fundi")
+        self.page.get_by_role("button", name="Continue").click()
+        self.page.get_by_role("button", name="Save changes").click()
+        self.see(self.page.get_by_text("Details saved."))
+        member = Member.objects.get(user=user)
+        self.assertEqual((member.occupation, member.education, member.residence_area), ("Fundi", "Diploma", "Sinza"))
+
+    def enter_emailed_code(self):
+        """Verify with the newest code once the page is ready for it."""
+        expect(self.page.locator("#application-code")).to_be_focused()
+        code = re.search(r"\b[0-9]{12}\b", mail.outbox[-1].body).group()
+        self.page.locator("#application-code").fill(code)
+        self.page.get_by_role("button", name="Verify and check status").click()
 
     def test_pending_applicant_can_request_and_enter_email_code_on_mobile(self):
         church = create_church(1)
@@ -175,6 +218,26 @@ class RegistrationWizardTests(BrowserTestCase):
         self.page.wait_for_url("**" + reverse("member_registration_complete"))
         member = Member.objects.get(user__username="neema.test")
         self.assertEqual((member.approval_status, member.jumuiya.name), ("PENDING", "Amani"))
+
+    def choose_photo(self, name, mime, content):
+        self.page.locator("#id_profile_picture").set_input_files({"name": name, "mimeType": mime, "buffer": content})
+
+    def test_unsuitable_photos_are_refused_when_chosen(self):
+        problem = self.page.locator(".reg-photo-problem")
+        self.choose_photo("large.jpg", "image/jpeg", bytes(5 * 1024 * 1024 + 1))
+        expect(problem).to_contain_text("larger than 5 MB")
+        self.assertEqual(self.page.locator("#id_profile_picture").input_value(), "")
+        self.choose_photo("photo.heic", "image/heic", b"heic")
+        expect(problem).to_contain_text("Choose a JPEG, PNG, or WebP photo.")
+        for size, message in ((5001, "5000 x 5000"), (40, None)):
+            picture = BytesIO()
+            Image.new("RGB", (size, 40)).save(picture, "PNG")
+            self.choose_photo("photo.png", "image/png", picture.getvalue())
+            if message:
+                expect(problem).to_contain_text(message)
+        expect(problem).to_have_count(0)
+        self.see(self.page.get_by_text("Change photo"))
+        expect(self.page.locator("#id_username")).to_have_attribute("autocapitalize", "none")
 
     def test_group_choices_follow_the_church(self):
         self.reach_church_step()

@@ -14,11 +14,17 @@ but navigation is not treated as an authorization control.
 | Notifications | Main Pastor, Assistant Pastor, Administrator |
 | Audit logs | Main Pastor, Administrator, Auditor |
 | Personal profile | Every authenticated user |
+| Own membership, contributions, targets, payments, and messages (read-only) | Every account linked to a member record |
 
 Superusers have global access. Every non-superuser is restricted to the church on
 their account. A staff user without a church assignment receives an empty church
 scope instead of global access. Members are redirected to their profile after login
 and cannot open staff management pages.
+
+The My Records pages and their `/web-api/v1/my-records/` endpoints resolve the member
+from the session and accept no member or record identifier. They leave out the
+demographics note, earlier rejections, the staff member who posted a contribution,
+upload rows, payment provider diagnostics, and audit logs.
 
 Church creation and Django administration are reserved for superusers. Church
 administrators can view and edit only their assigned church.

@@ -1,6 +1,5 @@
 from uuid import UUID
 
-from django.db.models import Q
 from django.utils import timezone
 from ninja import Router
 
@@ -13,6 +12,7 @@ from notifications.api.schemas import (
     DeviceSchema,
     NotificationListSchema,
 )
+from notifications.audience import notifications_for_member
 from notifications.models import MobileDevice, Notification, NotificationReceipt
 from users.api.auth import member_bearer
 
@@ -23,14 +23,7 @@ router = Router(auth=member_bearer, tags=["notifications"])
 def visible_notifications(principal):
     """Return sent notifications visible to the member's church and role."""
 
-    return Notification.objects.filter(
-        church=principal.member.church,
-        status="SENT",
-    ).filter(
-        Q(target_role__isnull=True)
-        | Q(target_role="")
-        | Q(target_role__in=principal.user.system_roles)
-    )
+    return notifications_for_member(principal.member)
 
 
 @router.get("/notifications", response=NotificationListSchema)

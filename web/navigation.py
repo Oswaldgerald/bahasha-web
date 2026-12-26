@@ -35,11 +35,18 @@ GROUPS = (
         ("finance_management", "web_financial_years", "Financial Years", "calendar-cog", "", ""),
         ("audit", "web_audit_logs", "Audit Logs", "scroll-text", "", ""),
     )),
+    ("own-records", "My Records", (
+        ("own_records", "web_profile", "My Profile", "user-round", "Wasifu wangu", ""),
+        ("own_records", "web_my_membership", "My Membership", "contact-round", "Usharika wangu", ""),
+        ("own_records", "web_my_contributions", "My Contributions", "hand-coins", "Sadaka zangu", ""),
+        ("own_records", "web_my_payments", "My Payments", "receipt-text", "Malipo yangu", ""),
+        ("own_records", "web_my_messages", "My Messages", "bell", "Taarifa zangu", ""),
+    )),
 )
 
 
 def staff_navigation(access):
-    """Build the role-filtered menu for the React staff shell."""
+    """Build the menu from role capabilities and the account's own records."""
     groups = []
     for key, label, entries in GROUPS:
         links = [

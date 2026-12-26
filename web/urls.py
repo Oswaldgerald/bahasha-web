@@ -10,6 +10,7 @@ from dashboard import views as dashboard_views
 from excel_uploads import views as excel_upload_views
 from financial_years import views as financial_year_views
 from jumuiya import views as jumuiya_views
+from members import record_views
 from members import views as member_views
 from notifications import views as notification_views
 from reports import views as report_views
@@ -252,6 +253,11 @@ urlpatterns = [
     # auth
     path("", include("users.urls")),
     path("profile/", user_views.profile_view, name="web_profile"),
+    # Records members may read about themselves
+    path("my-records/membership/", record_views.my_membership, name="web_my_membership"),
+    path("my-records/contributions/", record_views.my_contributions, name="web_my_contributions"),
+    path("my-records/payments/", record_views.my_payments, name="web_my_payments"),
+    path("my-records/messages/", record_views.my_messages, name="web_my_messages"),
     path(
         "profile/picture/", user_views.profile_picture_view, name="web_profile_picture"
     ),

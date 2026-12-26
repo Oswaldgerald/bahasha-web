@@ -1,24 +1,10 @@
 import React, {useState} from "react";
 import {ArrowLeft, Check, Plus, Printer, SquarePen, X} from "lucide-react";
+import {ChurchDetails, date, Detail, EducationDetails, PersonalDetails, ResidenceDetails} from "./memberDetailCards";
 import {csrfToken, staffRequest} from "../../shared/api/staffRequest";
 
 const money = new Intl.NumberFormat("en-TZ", {minimumFractionDigits: 2, maximumFractionDigits: 2});
-const dates = new Intl.DateTimeFormat("en-TZ", {dateStyle: "medium", timeZone: "Africa/Dar_es_Salaam"});
-const date = value => value ? dates.format(new Date(value)) : null;
-const answer = value => value == null ? "Not recorded" : value ? "Yes" : "No";
-const dateRow = (label, answered, value) => answered || value ? [[label, date(value)]] : [];
 const tzs = value => "TZS " + money.format(value);
-
-function Detail({title, sw, items, edit, children}) {
-    return <section className="card member-details-card">
-        <div className="member-section-heading"><div><h2>{title}</h2><p lang="sw">{sw}</p></div>
-            {edit && <a className="btn-secondary" href={edit} aria-label={`Edit ${title}`}><SquarePen aria-hidden="true" /> Edit</a>}
-        </div>
-        <dl className="member-details-grid">{items.map(([key, value]) => <div key={key}>
-            <dt>{key}</dt><dd>{value || "Not provided"}</dd>
-        </div>)}</dl>{children}
-    </section>;
-}
 
 function History({title, labels, rows, empty, action}) {
     const actions = rows.some(row => row.edit || row.note);
@@ -40,7 +26,6 @@ function History({title, labels, rows, empty, action}) {
 export function MemberProfile({member, refresh}) {
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState(null);
-    const p = member.profile;
     const edit = section => member.edit_url && member.edit_url + "#" + section;
     async function review(decision) {
         if (busy || (decision === "reject" && !window.confirm(`Reject ${member.name}'s registration?`))) return;
@@ -77,10 +62,7 @@ export function MemberProfile({member, refresh}) {
             <div><span>Remaining Target</span><strong>{tzs(member.target_remaining)}</strong></div>
         </section>
         <div className="member-profile-layout">
-            <Detail title="Personal Details" sw="Taarifa binafsi" edit={edit("personal-details")} items={[
-                ["Phone", member.phone], ["Email", member.email], ["Gender", member.gender], ["Marital status", member.marital_status],
-                ["Date of birth", date(p.date_of_birth)], ["Place of birth", p.birthplace],
-            ]} />
+            <PersonalDetails member={member} edit={edit("personal-details")} />
             <Detail title="Account Status" sw="Hali ya akaunti" edit={edit("login-account")} items={[
                 ["Username", member.username], ["Account", member.is_active ? "Active" : "Inactive"], ["Approval", member.approval_label],
                 ["Approved on", date(member.approved_at) || "Not yet approved"], ["Member since", date(member.submitted_at)],
@@ -90,22 +72,9 @@ export function MemberProfile({member, refresh}) {
                 <button className="member-action member-action-reject" type="button" disabled={busy} onClick={() => review("reject")}><X aria-hidden="true" /> Reject</button>
             </div>}</Detail>
         </div>
-        <Detail title="Church Information" sw="Usharika wa kanisa" edit={edit("church-membership")} items={[
-            ["Church", member.church], ["Jumuiya", member.jumuiya || "Not assigned"],
-            ["Baptized", answer(p.is_baptized)], ...dateRow("Baptism date", p.is_baptized, p.baptism_date),
-            ["Confirmed", answer(p.is_confirmed)], ...dateRow("Confirmation date", p.is_confirmed, p.confirmation_date),
-            ["Interested in volunteering", answer(p.volunteer_interest)], ["Demographics", member.demographics],
-        ]}><div className="member-group-memberships"><h3>Church Groups</h3><div className="member-group-chips">
-            {member.groups.length ? member.groups.map((group, i) => <span key={i} className="member-group-chip">{group}</span>) : "No groups assigned"}
-        </div></div></Detail>
-        <Detail title="Education and Work" sw="Elimu na kazi" edit={edit("education-work")} items={[
-            ["Education", p.education], ["Occupation", p.occupation], ["Workplace", p.workplace], ["Skills or profession", p.professional_skills],
-        ]} />
-        <Detail title="Residence" sw="Mahali anapoishi" edit={edit("residence")} items={[
-            ["Area", p.residence_area], ["Neighborhood", p.residence_neighborhood], ["Street", p.residence_street],
-            ["House number", p.residence_house_number], ["Directions", p.residence_directions],
-            ...(p.participates_online_only ? [["Participation", "Online only"]] : []),
-        ]} />
+        <ChurchDetails member={member} edit={edit("church-membership")} />
+        <EducationDetails member={member} edit={edit("education-work")} />
+        <ResidenceDetails member={member} edit={edit("residence")} />
         <History title="Annual Targets" empty="No annual targets" labels={["Category", "Target", "Contributed", "Remaining", "Completion"]}
             action={member.links.add_pledge && <a className="btn-secondary" href={member.links.add_pledge}><Plus aria-hidden="true" /> Add pledge</a>}
             rows={member.targets.map(row => ({id: row.id, edit: row.edit_url, label: `Edit ${row.category} pledge`,

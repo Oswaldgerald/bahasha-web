@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 function Icon({ name }) {
@@ -12,10 +12,52 @@ function Icon({ name }) {
     return <span className="react-auth-icon" aria-hidden="true" ref={ref} />;
 }
 
+const UNAVAILABLE = "Sign-in is unavailable. Refresh the page and try again.";
+const UNREACHABLE = "Could not reach Bahasha. Check your connection and try again.";
+
+function readResult(response) {
+    const isJson = response.headers.get("content-type")?.includes("application/json");
+    return isJson ? response.json() : {};
+}
+
+/** Submit the credentials and return either a redirect or an error message. */
+async function requestSignIn(config, fields) {
+    try {
+        const response = await fetch(config.submitUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": config.csrfToken },
+            body: JSON.stringify({
+                username: fields.get("username"),
+                password: fields.get("password"),
+                remember_me: fields.has("remember_me"),
+                next: config.nextUrl,
+            }),
+        });
+        const result = await readResult(response);
+        if (response.ok && result.redirect) return { redirect: result.redirect };
+        return { error: result.error || UNAVAILABLE };
+    } catch {
+        return { error: UNREACHABLE };
+    }
+}
+
+/** Run a callback when the browser's Back button restores this page from memory. */
+function usePageRestored(onRestored) {
+    useEffect(() => {
+        const handlePageShow = event => {
+            if (event.persisted) onRestored();
+        };
+        window.addEventListener("pageshow", handlePageShow);
+        return () => window.removeEventListener("pageshow", handlePageShow);
+    }, [onRestored]);
+}
+
 function LoginForm({ config }) {
     const [visible, setVisible] = useState(false);
     const [error, setError] = useState("");
     const [pending, setPending] = useState(false);
+    const allowSignIn = useCallback(() => setPending(false), []);
+    usePageRestored(allowSignIn);
 
     async function signIn(event) {
         event.preventDefault();
@@ -23,26 +65,14 @@ function LoginForm({ config }) {
         const fields = new FormData(event.currentTarget);
         setError("");
         setPending(true);
-        try {
-            const response = await fetch(config.submitUrl, {
-                method: "POST",
-                headers: { "Content-Type": "application/json", "X-CSRFToken": config.csrfToken },
-                body: JSON.stringify({
-                    username: fields.get("username"),
-                    password: fields.get("password"),
-                    remember_me: fields.has("remember_me"),
-                    next: config.nextUrl,
-                }),
-            });
-            const result = response.headers.get("content-type")?.includes("application/json")
-                ? await response.json() : {};
-            if (response.ok && result.redirect) window.location.assign(result.redirect);
-            else setError(result.error || "Sign-in is unavailable. Refresh the page and try again.");
-        } catch {
-            setError("Could not reach Bahasha. Check your connection and try again.");
-        } finally {
-            setPending(false);
+        const result = await requestSignIn(config, fields);
+        if (result.redirect) {
+            // Stay busy: the button must not look idle while the next page loads.
+            window.location.assign(result.redirect);
+            return;
         }
+        setError(result.error);
+        setPending(false);
     }
 
     return (

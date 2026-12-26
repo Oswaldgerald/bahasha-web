@@ -1,6 +1,5 @@
 from django import forms
 from django.contrib.auth.password_validation import validate_password
-from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.db.models import Q
 from django.utils import timezone
 
@@ -17,7 +16,7 @@ from web.access import inherit_church_field
 
 from .models import Member
 from .bahasha_numbers import MAX_DIGITS, validate_new_number
-from .services import create_member, register_member, update_member
+from .services import create_member, update_member
 
 
 PROFILE_FIELDS = (
@@ -200,14 +199,16 @@ class MemberBaseForm(forms.Form):
         """Return only the optional details managed by the profile editor."""
         return {name: self.cleaned_data[name] for name in PROFILE_FIELDS}
 
+    def _own_user_id(self):
+        """Identify the account allowed to keep its username and phone number."""
+
+        return self.member.user_id if self.member else None
+
     def clean_username(self):
         """Require a username unique outside the member currently being edited."""
 
         username = self.cleaned_data["username"].strip()
-        queryset = User.objects.filter(username__iexact=username)
-        if self.member:
-            queryset = queryset.exclude(id=self.member.user_id)
-        if queryset.exists():
+        if User.objects.filter(username__iexact=username).exclude(id=self._own_user_id()).exists():
             raise forms.ValidationError("Username already exists.")
         return username
 
@@ -220,9 +221,7 @@ class MemberBaseForm(forms.Form):
         )
         queryset = User.objects.filter(
             phone_number__in=[phone_number, phone_number.removeprefix("+")]
-        )
-        if self.member:
-            queryset = queryset.exclude(id=self.member.user_id)
+        ).exclude(id=self._own_user_id())
         if queryset.exists():
             raise forms.ValidationError("Phone number already exists.")
         return phone_number
@@ -318,78 +317,3 @@ class MemberEditForm(MemberBaseForm):
         """Delegate linked-record updates to the transactional member service."""
 
         return update_member(self.member, self.cleaned_data, profile=self.profile_data())
-
-
-class MemberRegistrationForm(MemberCreateForm):
-    """Accept only applicant-editable fields for public member registration."""
-
-    password_confirmation = forms.CharField(
-        strip=False, widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
-    )
-
-    def __init__(self, *args, **kwargs):
-        """Remove staff-only fields and default to the only active church."""
-        super().__init__(*args, **kwargs)
-        public_fields = {
-            "church", "jumuiya", "full_name", "phone_country_code", "phone_number", "email",
-            "username", "password", "password_confirmation", "gender", "marital_status",
-            "profile_picture", "church_groups",
-            *PROFILE_FIELDS,
-        }
-        for name in self.fields.keys() - public_fields:
-            del self.fields[name]
-        self.fields["password"].strip = False
-        self.fields["username"].validators.append(UnicodeUsernameValidator())
-        search_hints = {
-            "church": "Search churches / Tafuta kanisa",
-            "phone_country_code": "Search country or code / Tafuta nchi au msimbo",
-        }
-        for name, field in self.fields.items():
-            if not isinstance(field.widget, forms.Select):
-                continue
-            field.widget.attrs.update({
-                "data-search-placeholder": search_hints.get(name, "Search / Tafuta"),
-                "data-no-results": "No matches / Hakuna matokeo",
-                "data-label-id": f"{self[name].id_for_label}_label",
-            })
-        self.fields["church"].empty_label = "Choose a church / Chagua kanisa"
-        self.fields["jumuiya"].empty_label = "Choose Jumuiya / Chagua jumuiya"
-        church_ids = list(self.fields["church"].queryset.values_list("pk", flat=True)[:2])
-        self.has_active_church = bool(church_ids)
-        if len(church_ids) == 1:
-            self.initial["church"] = church_ids[0]
-            self.fields["church"].disabled = True
-            self.fields["church"].empty_label = None
-            self.fields["jumuiya"].queryset = Jumuiya.objects.filter(church_id=church_ids[0], is_active=True)
-            self.fields["church_groups"].queryset = ChurchGroup.objects.filter(church_id=church_ids[0], is_active=True)
-
-    def clean_profile_picture(self):
-        """Use the verified image type for the public upload's stored extension."""
-        picture = super().clean_profile_picture()
-        if picture:
-            picture.name = f"profile.{picture.image.format.lower()}"
-        return picture
-
-    def clean(self):
-        """Validate the password and ignore groups without a volunteering Yes."""
-        cleaned = super().clean()
-        if not cleaned.get("volunteer_interest"):
-            cleaned["church_groups"] = ChurchGroup.objects.none()
-        password = cleaned.get("password")
-        confirmation = cleaned.get("password_confirmation")
-        if password and confirmation and password != confirmation:
-            self.add_error("password_confirmation", "Passwords do not match. Manenosiri hayafanani.")
-        if password:
-            applicant = User(**{
-                name: cleaned.get(name, "")
-                for name in ("username", "full_name", "email", "phone_number")
-            })
-            try:
-                validate_password(password, user=applicant)
-            except forms.ValidationError as error:
-                self.add_error("password", error)
-        return cleaned
-
-    def save(self):
-        """Send a validated application through the pending-registration service."""
-        return register_member(self.cleaned_data, profile=self.profile_data())

@@ -118,7 +118,7 @@ class MergeVolunteerGroupsTests(TransactionTestCase):
         member.church_groups.add(group.objects.create(church=church, name="Tehama"))
         member.volunteer_groups.add(group.objects.create(church=church, name="Vijana"))
         MigrationExecutor(connection).migrate([("members", "0011_merge_volunteer_groups")])
-        names = Member.objects.get(pk=member.pk).church_groups.values_list("name", flat=True)
+        names = ChurchGroup.objects.filter(members=member.pk).values_list("name", flat=True)
         self.assertCountEqual(names, ["Tehama", "Vijana"])
 
 
@@ -154,3 +154,55 @@ class OwnDetailsTests(MemberDetailsTestCase):
         self.assertEqual(self.client.get(profile).json()["details_url"], reverse(self.url))
         self.client.logout()
         self.assertEqual(self.client.get(reverse(self.url)).status_code, 401)
+
+
+class MemberEmailTests(MemberDetailsTestCase):
+    url = "web-api-v1:account_profile_update"
+
+    def setUp(self):
+        super().setUp()
+        self.user = self.member.user
+        self.user.set_password("Synthetic-Pass-2026")
+        self.user.save()
+        self.client.force_login(self.user)
+
+    def save(self, **changes):
+        return self.client.post(reverse(self.url), {
+            "full_name": "Details Member", "phone_country_code": "255", "phone_number": "700200002", **changes,
+        })
+
+    def test_email_change_needs_the_current_password_and_is_audited(self):
+        for password in ("", "wrong"):
+            refused = self.save(email="new@example.com", current_password=password)
+            self.assertEqual(list(refused.json()["errors"]), ["current_password"])
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "")
+        self.assertEqual(self.save(email="new@example.com", current_password="Synthetic-Pass-2026").status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "new@example.com")
+        self.assertEqual(AuditLog.objects.filter(description__contains="changed the email").count(), 1)
+
+    def test_other_changes_keep_the_email_without_a_password(self):
+        User.objects.filter(pk=self.user.pk).update(email="kept@example.com")
+        self.assertEqual(self.save().status_code, 200)
+        self.assertEqual(self.save(email="kept@example.com").status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "kept@example.com")
+
+    def test_accounts_without_a_membership_cannot_change_their_email(self):
+        self.client.force_login(self.admin)
+        fields = self.client.get(reverse("web-api-v1:account_profile")).json()["fields"]
+        self.assertNotIn("email", fields)
+        self.assertEqual(self.save(phone_number="700200001", email="staff@example.com").status_code, 200)
+        self.admin.refresh_from_db()
+        self.assertEqual(self.admin.email, "")
+
+
+class StaffUsernameTests(MemberDetailsTestCase):
+    def test_new_names_cannot_differ_only_by_capitals(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse("web-api-v1:account_create"), {
+            "username": "Details-Member", "full_name": "Copy", "phone_country_code": "255",
+            "phone_number": "700200009", "role": ["MEMBER"],
+        }, content_type="application/json")
+        self.assertEqual(response.json()["errors"]["username"], ["Username already exists."])

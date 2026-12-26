@@ -10,6 +10,7 @@ const labels = {
     phone_number: ["Phone number", "Namba ya simu"], church: ["Church", "Kanisa"],
     role: ["System roles", "Majukumu ya mfumo"], is_active: ["Allow this user to sign in", "Ruhusu kuingia"],
     password1: ["Password", "Nenosiri"], password2: ["Confirm password", "Thibitisha nenosiri"],
+    current_password: ["Current password (only to change your email)", "Nenosiri la sasa (kubadili barua pepe tu)"],
     old_password: ["Current password", "Nenosiri la sasa"], new_password1: ["New password", "Nenosiri jipya"],
     new_password2: ["Confirm new password", "Thibitisha nenosiri jipya"],
     education: ["Education", "Elimu"], occupation: ["Occupation", "Kazi au shughuli"],
@@ -18,6 +19,8 @@ const labels = {
     residence_street: ["Street", "Barabara"], residence_house_number: ["House number", "Namba ya nyumba"],
     residence_directions: ["Directions", "Maelekezo ya kufika"],
 };
+
+const CURRENT_PASSWORDS = new Set(["old_password", "current_password"]);
 
 function ChoicesField({spec, ...props}) {
     const ref = useRef(null);
@@ -53,7 +56,7 @@ export function Field({name, spec, errors}) {
                 : <div className={spec.kind === "password" ? "member-password" : undefined}>
                     <input {...props} type={visible ? "text" : name === "phone_number" ? "tel" : spec.kind}
         defaultValue={spec.value} maxLength={spec.max_length ?? undefined}
-                        autoComplete={name === "old_password" ? "current-password" : spec.kind === "password" ? "new-password" : undefined} />
+                        autoComplete={CURRENT_PASSWORDS.has(name) ? "current-password" : spec.kind === "password" ? "new-password" : undefined} />
                     {spec.kind === "password" && <button type="button" className="icon-action"
                         title={visible ? "Hide password" : "Show password"} aria-label={visible ? "Hide password" : "Show password"}
                         onClick={() => setVisible(!visible)}>{visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}</button>}
@@ -78,7 +81,8 @@ export function AccountEditor({data, submitUrl, mode, title, refresh, details}) 
     async function save(event) {
         event.preventDefault();
         if (busy) return;
-        const form = new FormData(event.currentTarget);
+        const element = event.currentTarget;
+        const form = new FormData(element);
         const headers = {"X-CSRFToken": csrfToken()};
         let body = form;
         if (!profile) {
@@ -97,6 +101,7 @@ export function AccountEditor({data, submitUrl, mode, title, refresh, details}) 
                 if (photoInput.current) photoInput.current.value = "";
                 setPreview("");
                 setRemoved(false);
+                if (element.elements.current_password) element.elements.current_password.value = "";
                 setNotice("Profile saved.");
                 await refresh();
             } else {

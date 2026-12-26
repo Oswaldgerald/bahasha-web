@@ -1,5 +1,7 @@
 from django.contrib.auth.forms import PasswordResetForm
+from django.db import transaction
 
+from audit_logs.services import create_audit_log
 from users.models import User
 from web.access import scope_queryset_to_church
 
@@ -31,3 +33,13 @@ def deliver_password_reset(request, form):
     form.save(request=request, use_https=request.is_secure(),
               email_template_name="users/password_reset_email.txt",
               subject_template_name="users/password_reset_subject.txt")
+
+
+@transaction.atomic
+def save_own_profile(request, form):
+    """Save the signed-in user's profile and record a change of email."""
+    user = form.save()
+    if form.email_changed:
+        create_audit_log(user=user, church=user.church, action="PROFILE_UPDATED",
+                         description="Member changed the email address on their account.",
+                         entity_type="User", entity_id=user.pk, request=request)

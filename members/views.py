@@ -25,8 +25,8 @@ from members.access import (
 )
 from members.services import MemberAlreadyReviewed, review_member
 from members.web_editor import csv_download
-from .forms import MemberRegistrationForm
 from .models import Member
+from .registration_forms import MemberRegistrationForm
 from web.access import (
     member_management_required,
     scope_queryset_to_church,
@@ -141,7 +141,8 @@ def member_registration_create(request):
                 member = form.save()
                 create_audit_log(
                     user=member.user, church=member.church, action="MEMBER_CREATED",
-                    description="Member submitted a registration for approval.",
+                    description="Member registered again after an earlier rejection."
+                    if form.rejected_application else "Member submitted a registration for approval.",
                     entity_type="Member", entity_id=member.pk, request=request,
                 )
         except (IntegrityError, ValidationError):

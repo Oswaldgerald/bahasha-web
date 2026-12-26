@@ -94,7 +94,9 @@ function MemberTable({data, busy, onReview, queue}) {
                     <td data-label="Member">
                         <a href={member.detail_url} className="member-identity">
                             <span className="member-initial" aria-hidden="true">{member.name.slice(0, 1).toUpperCase()}</span>
-                            <span><strong>{member.name}</strong><small>{queue ? member.username : member.phone}</small></span>
+                            <span><strong>{member.name}</strong><small>{queue ? member.username : member.phone}</small>
+                                {queue && member.last_rejected_at && <small className="member-rejected-before">
+                                    Rejected before, {dateFormat.format(new Date(member.last_rejected_at))}</small>}</span>
                         </a>
                     </td>
                     {queue ? <>

@@ -1,10 +1,11 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Camera, Eye, EyeOff } from "lucide-react";
+import React, { useLayoutEffect, useRef, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { isClearable } from "../../shared/forms/memberOptions";
 import { DateField } from "../../shared/ui/dateField";
 
 const SEARCH_THRESHOLD = 5;
-const IMAGE_TYPES = "image/jpeg,image/png,image/webp";
+// Phones capitalise the first letter unless told not to.
+const AS_TYPED = new Set(["username", "email"]);
 const AUTOCOMPLETE = {
     full_name: "name", email: "email", phone_number: "tel-national", username: "username",
     residence_area: "address-level2", password: "new-password", password_confirmation: "new-password",
@@ -39,7 +40,8 @@ export function SelectControl({ spec, state }) {
 
 export function TextControl({ definition, spec, state }) {
     return <input {...state.props} className="reg-input" type={definition.type} maxLength={spec.maxLength ?? undefined}
-        placeholder={definition.placeholder} autoComplete={AUTOCOMPLETE[definition.name]} />;
+        placeholder={definition.placeholder} autoComplete={AUTOCOMPLETE[definition.name]}
+        autoCapitalize={AS_TYPED.has(definition.name) ? "none" : undefined} />;
 }
 
 export function PasswordControl({ definition, spec, state }) {
@@ -100,30 +102,6 @@ export function TileControl({ state }) {
         </div>
         <ClearButton visible={Boolean(selected) && !state.props.required} onClear={clear} />
     </>;
-}
-
-function PhotoPreview({ url }) {
-    if (!url) return <Camera aria-hidden="true" />;
-    return <img src={url} alt="" />;
-}
-
-export function FileControl({ state }) {
-    const [preview, setPreview] = useState("");
-    useEffect(() => () => {
-        if (preview) URL.revokeObjectURL(preview);
-    }, [preview]);
-    function choose({ target }) {
-        const file = target.files?.[0];
-        setPreview(file ? URL.createObjectURL(file) : "");
-    }
-    return <label className="reg-upload reg-ripple" data-filled={Boolean(preview)}>
-        <span className="reg-upload-avatar"><PhotoPreview url={preview} /></span>
-        <span className="reg-upload-text">
-            <strong>{preview ? "Change photo" : "Add a photo"}<span lang="sw"> · Ongeza picha</span></strong>
-            <small>JPEG, PNG, or WebP (up to 5 MB).</small>
-        </span>
-        <input {...state.props} type="file" className="reg-upload-input" accept={IMAGE_TYPES} onChange={choose} />
-    </label>;
 }
 
 export function SwitchControl({ definition, state }) {

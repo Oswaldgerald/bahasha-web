@@ -89,6 +89,8 @@ class Member(models.Model):
 
     approved_at = models.DateTimeField(blank=True, null=True)
 
+    last_rejected_at = models.DateTimeField(blank=True, null=True, editable=False)
+
     is_active = models.BooleanField(default=True)
 
     created_at = models.DateTimeField(auto_now_add=True)

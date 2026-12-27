@@ -81,6 +81,25 @@ The command is read-only. Confirm each `unexplained` amount with the church
 before entering it as an opening contribution, so that money already posted is
 not counted twice.
 
+## Publish to Docker Hub
+
+Add a Docker Hub access token for `gezward` with Read & Write access as
+`DOCKERHUB_TOKEN` in GitHub **Settings > Secrets and variables > Actions**.
+Do not put the token in `.env` or the repository.
+
+After a push to `main`, the **Tests** workflow publishes
+`gezward/bahasha:latest` and `gezward/bahasha:<full-commit-sha>` for
+`linux/amd64` and `linux/arm64` only after the Django and browser jobs pass.
+To publish the current `main` without another commit, select **Run workflow**
+on **Actions > Tests** and choose `main`. Older queued runs skip publication
+if `main` has already advanced.
+
+Once the publish job is green, confirm the tag with
+`docker buildx imagetools inspect gezward/bahasha:latest`. Keep the previous
+release's commit tag or digest for rollback. In Dokploy, set the Docker Image
+to `gezward/bahasha:latest` and deploy when ready. Image publication does not
+trigger a deployment from this workflow.
+
 ## Backup and restore drill
 
 Before migrating or releasing, take both a PostgreSQL dump and a media backup.

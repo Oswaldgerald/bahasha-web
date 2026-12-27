@@ -18,6 +18,7 @@ POLICIES = {
     "recovery": (900, 15, 4),
     "recovery_confirm": (600, 30, None),
     "setup_confirm": (600, 30, None),
+    "password_change": (900, 30, 10),
     "staff_mail": (900, 30, 4),
     "application_issue": (900, 30, 4),
     "application_email": (900, 12, 3),

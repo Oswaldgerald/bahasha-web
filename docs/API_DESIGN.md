@@ -149,6 +149,7 @@ Email is used for password recovery, not as an assumed login identifier.
 | `POST` | `/api/v1/auth/token/refresh` | Rotate refresh token and return a new token pair |
 | `POST` | `/api/v1/auth/logout` | Revoke the current device session |
 | `POST` | `/api/v1/auth/password/forgot` | Send a generic password-reset response without account discovery |
+| `POST` | `/api/v1/auth/password/change` | Change the password, revoke other sessions, and return new tokens |
 
 Authentication endpoints receive strict per-IP and per-identifier throttling.
 `password/forgot` always returns `202`, whether or not the email exists.
@@ -190,6 +191,8 @@ Token response:
 | --- | --- | --- |
 | `GET` | `/api/v1/me` | Current member identity, church, Jumuiya, and church groups |
 | `PATCH` | `/api/v1/me` | Update explicitly allowed profile fields only |
+| `GET` | `/api/v1/me/details` | Current member's editable education, work, and residence |
+| `PATCH` | `/api/v1/me/details` | Update any subset of those details |
 | `GET` | `/api/v1/me/photo` | Return the authenticated member's protected photo |
 | `POST` | `/api/v1/me/photo` | Replace the member's profile photo |
 | `DELETE` | `/api/v1/me/photo` | Remove the member's profile photo |

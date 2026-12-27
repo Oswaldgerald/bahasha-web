@@ -119,6 +119,7 @@ Stable v1 error codes:
 | `STATE_CONFLICT` | 409 | Resource cannot transition from its current state |
 | `IDEMPOTENCY_CONFLICT` | 409 | Idempotency key was reused with a different payload |
 | `RATE_LIMITED` | 429 | Request limit exceeded |
+| `SERVICE_UNAVAILABLE` | 503 | A required service is temporarily unavailable |
 | `PAYMENTS_UNAVAILABLE` | 503 | Church or provider cannot currently accept payments |
 | `PROVIDER_ERROR` | 502 | Upstream payment provider failed |
 | `INTERNAL_ERROR` | 500 | Unexpected server failure |
@@ -154,6 +155,7 @@ Requests never accept a member ID or church ID to establish ownership.
 | `POST` | `/auth/token/refresh` | Refresh token | `200` |
 | `POST` | `/auth/logout` | Access token | `204` |
 | `POST` | `/auth/password/forgot` | No | `202` |
+| `POST` | `/auth/password/change` | Access token | `200` |
 
 ### Member and startup
 
@@ -161,6 +163,8 @@ Requests never accept a member ID or church ID to establish ownership.
 | --- | --- | --- |
 | `GET` | `/me` | `200` |
 | `PATCH` | `/me` | `200` |
+| `GET` | `/me/details` | `200` |
+| `PATCH` | `/me/details` | `200` |
 | `GET` | `/me/photo` | `200` or `404` |
 | `POST` | `/me/photo` | `200` |
 | `DELETE` | `/me/photo` | `204` |
@@ -267,6 +271,17 @@ Revokes the current token session. Repeated logout is idempotent and returns `20
 Always returns `202` with a generic message. Email is the initial recovery channel;
 SMS or OTP recovery is outside v1 until phone ownership verification exists.
 
+### `POST /auth/password/change`
+
+```json
+{"current_password": "...", "new_password": "..."}
+```
+
+Applies the website's password rules. Success revokes every mobile session of the
+account and returns a new token pair, in the same shape as login, for the calling
+device. A wrong current password or an unacceptable new one returns `422` with the
+messages under `current_password` or `new_password`. Attempts are rate-limited.
+
 ## 6. Member and Bootstrap
 
 ### Member schema
@@ -301,6 +316,25 @@ SMS or OTP recovery is outside v1 until phone ownership verification exists.
 `PATCH /me` accepts only `full_name` and `email`. Phone changes require a later
 verified workflow. Church, role, approval, Bahasha number, Jumuiya, and groups are
 staff-managed and read-only to mobile members.
+
+`GET /me/details` returns the member's own education, work, and residence, and
+`PATCH /me/details` updates any subset of them. As on the website's profile page,
+a signed-in member's changes are saved at once and audited; they need no email
+code and no staff approval. All values are strings, empty when not provided:
+
+```json
+{
+  "education": "Diploma",
+  "occupation": "Teacher",
+  "workplace": "",
+  "professional_skills": "Music, Teaching",
+  "residence_area": "Sinza",
+  "residence_neighborhood": "Mori",
+  "residence_street": "",
+  "residence_house_number": "",
+  "residence_directions": ""
+}
+```
 
 Photo uploads accept JPEG, PNG, or WebP, with a maximum configured size of 5 MB.
 The server validates actual image content and stores a normalized image. The photo

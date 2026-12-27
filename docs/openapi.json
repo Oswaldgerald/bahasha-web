@@ -1426,6 +1426,208 @@
                     }
                 ]
             }
+        },
+        "/api/v1/me/details": {
+            "get": {
+                "operationId": "members_api_details_get_details",
+                "summary": "Get Details",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MemberDetailsSchema"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorSchema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorSchema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "description": "Return the authenticated member's editable details.",
+                "tags": [
+                    "member"
+                ],
+                "security": [
+                    {
+                        "MemberBearer": []
+                    }
+                ]
+            },
+            "patch": {
+                "operationId": "members_api_details_update_details",
+                "summary": "Update Details",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MemberDetailsSchema"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorSchema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorSchema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Content",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorSchema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "description": "Save and audit the submitted details under the website's form rules.",
+                "tags": [
+                    "member"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MemberDetailsUpdateSchema"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "MemberBearer": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/auth/password/change": {
+            "post": {
+                "operationId": "users_api_password_change_password",
+                "summary": "Change Password",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TokenResponseSchema"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorSchema"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorSchema"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Content",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorSchema"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorSchema"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorSchema"
+                                }
+                            }
+                        }
+                    }
+                },
+                "description": "Change the password, end every mobile session, and renew this device's.",
+                "tags": [
+                    "authentication"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PasswordChangeSchema"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "MemberBearer": []
+                    }
+                ]
+            }
         }
     },
     "components": {
@@ -3005,6 +3207,185 @@
                     "page"
                 ],
                 "title": "PaymentIntentListSchema",
+                "type": "object"
+            },
+            "MemberDetailsSchema": {
+                "description": "Describe the member's own education, work, and residence.",
+                "properties": {
+                    "education": {
+                        "title": "Education",
+                        "type": "string"
+                    },
+                    "occupation": {
+                        "title": "Occupation",
+                        "type": "string"
+                    },
+                    "workplace": {
+                        "title": "Workplace",
+                        "type": "string"
+                    },
+                    "professional_skills": {
+                        "title": "Professional Skills",
+                        "type": "string"
+                    },
+                    "residence_area": {
+                        "title": "Residence Area",
+                        "type": "string"
+                    },
+                    "residence_neighborhood": {
+                        "title": "Residence Neighborhood",
+                        "type": "string"
+                    },
+                    "residence_street": {
+                        "title": "Residence Street",
+                        "type": "string"
+                    },
+                    "residence_house_number": {
+                        "title": "Residence House Number",
+                        "type": "string"
+                    },
+                    "residence_directions": {
+                        "title": "Residence Directions",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "education",
+                    "occupation",
+                    "workplace",
+                    "professional_skills",
+                    "residence_area",
+                    "residence_neighborhood",
+                    "residence_street",
+                    "residence_house_number",
+                    "residence_directions"
+                ],
+                "title": "MemberDetailsSchema",
+                "type": "object"
+            },
+            "MemberDetailsUpdateSchema": {
+                "description": "Accept any subset of the self-service details; omitted ones are kept.",
+                "properties": {
+                    "education": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Education"
+                    },
+                    "occupation": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Occupation"
+                    },
+                    "workplace": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Workplace"
+                    },
+                    "professional_skills": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Professional Skills"
+                    },
+                    "residence_area": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Residence Area"
+                    },
+                    "residence_neighborhood": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Residence Neighborhood"
+                    },
+                    "residence_street": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Residence Street"
+                    },
+                    "residence_house_number": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Residence House Number"
+                    },
+                    "residence_directions": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Residence Directions"
+                    }
+                },
+                "title": "MemberDetailsUpdateSchema",
+                "type": "object"
+            },
+            "PasswordChangeSchema": {
+                "description": "Prove knowledge of the current password before replacing it.",
+                "properties": {
+                    "current_password": {
+                        "title": "Current Password",
+                        "type": "string"
+                    },
+                    "new_password": {
+                        "title": "New Password",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "current_password",
+                    "new_password"
+                ],
+                "title": "PasswordChangeSchema",
                 "type": "object"
             }
         },

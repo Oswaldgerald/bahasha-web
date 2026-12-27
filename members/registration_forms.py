@@ -99,8 +99,9 @@ class MemberRegistrationForm(MemberCreateForm):
                 self.add_error("password", error)
         return cleaned
 
-    def save(self):
+    def save(self, *, resubmission_grant=None):
         """Submit a new application, or resubmit one that was rejected."""
         if self.rejected_application:
-            return resubmit_application(self.rejected_application.pk, self.cleaned_data, profile=self.profile_data())
+            return resubmit_application(self.rejected_application.pk, self.cleaned_data,
+                                        profile=self.profile_data(), grant=resubmission_grant)
         return register_member(self.cleaned_data, profile=self.profile_data())

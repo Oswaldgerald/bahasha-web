@@ -16,6 +16,7 @@ from django.views.decorators.http import require_POST
 from audit_logs.services import create_audit_log
 from members.access import manageable_member_for_user
 from members.models import ApplicationAccessCode, Member
+from members.resubmission import GRANT_KEY as RESUBMISSION_GRANT_KEY, can_resubmit, rejection_version
 from members.web_details import MemberSelfDetailsForm
 from users.phone_numbers import normalize_phone_number, split_phone_number
 from users.rate_limits import throttle_response
@@ -66,6 +67,8 @@ def code_digest(member, code, channel):
     if channel == EMAIL:
         key += "-email"
         value += f":{member.user.email}"
+        if member.approval_status == "REJECTED":
+            value += f":rejected:{rejection_version(member)}"
     return salted_hmac(key, value, algorithm="sha256").hexdigest()
 
 
@@ -94,6 +97,14 @@ def phone_from_request(request):
 
 def lookup_identifier(request, channel):
     """Accept exactly one identifier; only email can verify a Bahasha number."""
+    if request.POST.get("purpose") == "resubmission":
+        if channel == EMAIL and not request.POST.get("bahasha_number", "").strip():
+            try:
+                phone = normalize_phone_number(request.POST.get("phone_country_code"), request.POST.get("phone_number"))
+                return "phone_number", phone
+            except forms.ValidationError:
+                pass
+        return "", ""
     number = request.POST.get("bahasha_number", "").strip()
     if number:
         if channel == EMAIL and len(number) <= 100 and not request.POST.get("phone_number", "").strip():
@@ -129,9 +140,11 @@ def deliverable_address(member):
 
 
 @transaction.atomic
-def reserve_email_code(kind, value):
+def reserve_email_code(kind, value, *, resubmission=False):
     """Create a code to email, or None without a recipient or during the resend wait."""
     member = matching_member(kind, value, EMAIL)
+    if resubmission and (not member or member.approval_status != "REJECTED" or not can_resubmit(member)):
+        return None
     address = deliverable_address(member)
     if not address:
         return None
@@ -175,7 +188,7 @@ def email_code(request):
         return limited
     if not value:
         return JsonResponse({"error": "Enter a valid Bahasha number or registered phone number."}, status=400)
-    if reserved := reserve_email_code(kind, value):
+    if reserved := reserve_email_code(kind, value, resubmission=request.POST.get("purpose") == "resubmission"):
         deliver_code(*reserved)
     return JsonResponse({"message": EMAIL_REQUESTED, "retryAfter": RESEND_SECONDS}, status=202)
 
@@ -239,6 +252,9 @@ def verify_code(request):
     if channel != OFFICE and (channel != EMAIL or not settings.APPLICATION_EMAIL_VERIFICATION):
         return JsonResponse({"error": INVALID_CODE}, status=400)
     member = matching_member(kind, value, channel)
+    resubmission = request.POST.get("purpose") == "resubmission"
+    if resubmission and (not member or member.approval_status != "REJECTED" or not can_resubmit(member)):
+        return JsonResponse({"error": INVALID_CODE}, status=400)
     record = ApplicationAccessCode.objects.filter(member=member, channel=channel).first() if member else None
     now = timezone.now()
     if not record or record.used_at or record.expires_at <= now or record.attempts >= MAX_ATTEMPTS:
@@ -250,6 +266,12 @@ def verify_code(request):
     record.used_at = now
     record.save(update_fields=["used_at"])
     request.session.cycle_key()
+    if resubmission:
+        request.session[RESUBMISSION_GRANT_KEY] = {
+            "member": member.pk, "phone": member.user.phone_number, "email": member.user.email,
+            "rejection": rejection_version(member), "verified_at": now.timestamp(),
+        }
+        return JsonResponse({"verified": True})
     grant = {"code_id": record.pk, "member": member.pk, "phone": member.user.phone_number,
              "approval": member.approval_status}
     if channel == EMAIL:

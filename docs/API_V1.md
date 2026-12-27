@@ -91,7 +91,7 @@ as opaque values and must not construct or modify them.
 {
   "error": {
     "code": "MEMBER_NOT_APPROVED",
-    "message": "Your membership is awaiting approval.",
+    "message": "Your membership is still waiting for approval. Contact your church office to have it approved, then sign in again.",
     "fields": {},
     "request_id": "01J9Q4V6SP8K3W7E8J2D3M5N6P"
   }
@@ -119,6 +119,7 @@ Stable v1 error codes:
 | `STATE_CONFLICT` | 409 | Resource cannot transition from its current state |
 | `IDEMPOTENCY_CONFLICT` | 409 | Idempotency key was reused with a different payload |
 | `RATE_LIMITED` | 429 | Request limit exceeded |
+| `SERVICE_UNAVAILABLE` | 503 | A required service is temporarily unavailable |
 | `PAYMENTS_UNAVAILABLE` | 503 | Church or provider cannot currently accept payments |
 | `PROVIDER_ERROR` | 502 | Upstream payment provider failed |
 | `INTERNAL_ERROR` | 500 | Unexpected server failure |
@@ -154,6 +155,7 @@ Requests never accept a member ID or church ID to establish ownership.
 | `POST` | `/auth/token/refresh` | Refresh token | `200` |
 | `POST` | `/auth/logout` | Access token | `204` |
 | `POST` | `/auth/password/forgot` | No | `202` |
+| `POST` | `/auth/password/change` | Access token | `200` |
 
 ### Member and startup
 
@@ -161,6 +163,8 @@ Requests never accept a member ID or church ID to establish ownership.
 | --- | --- | --- |
 | `GET` | `/me` | `200` |
 | `PATCH` | `/me` | `200` |
+| `GET` | `/me/details` | `200` |
+| `PATCH` | `/me/details` | `200` |
 | `GET` | `/me/photo` | `200` or `404` |
 | `POST` | `/me/photo` | `200` |
 | `DELETE` | `/me/photo` | `204` |
@@ -244,7 +248,12 @@ The identifier accepts a username or normalized international phone number.
 ```
 
 Invalid credentials return the same response regardless of whether the identifier
-exists. Login and refresh endpoints are rate-limited by both IP and identifier.
+exists. A pending or rejected member with the correct password gets `403`
+`MEMBER_NOT_APPROVED`, whose message explains their status as on the website.
+
+Attempts are limited by IP address and by account: `429` `RATE_LIMITED` asks the
+member to wait. Sign-in by username, by phone number, and on the website share one
+budget per account.
 
 ### `POST /auth/token/refresh`
 
@@ -253,6 +262,9 @@ exists. Login and refresh endpoints are rate-limited by both IP and identifier.
 ```
 
 Returns the same token-pair shape as login, with a newly rotated refresh token.
+Send one renewal at a time, because reusing a rotated token ends the session.
+Only `401` and `403` end it: keep the saved tokens after a network failure, `429`,
+or a server error. Requests are rate-limited by IP address and by token.
 
 ### `POST /auth/logout`
 
@@ -266,6 +278,19 @@ Revokes the current token session. Repeated logout is idempotent and returns `20
 
 Always returns `202` with a generic message. Email is the initial recovery channel;
 SMS or OTP recovery is outside v1 until phone ownership verification exists.
+Requests share the website's limits by IP address and by email address, and return
+`429` `RATE_LIMITED` beyond them.
+
+### `POST /auth/password/change`
+
+```json
+{"current_password": "...", "new_password": "..."}
+```
+
+Applies the website's password rules. Success revokes every mobile session of the
+account and returns a new token pair, in the same shape as login, for the calling
+device. A wrong current password or an unacceptable new one returns `422` with the
+messages under `current_password` or `new_password`. Attempts are rate-limited.
 
 ## 6. Member and Bootstrap
 
@@ -298,9 +323,32 @@ SMS or OTP recovery is outside v1 until phone ownership verification exists.
 }
 ```
 
-`PATCH /me` accepts only `full_name` and `email`. Phone changes require a later
-verified workflow. Church, role, approval, Bahasha number, Jumuiya, and groups are
+`PATCH /me` accepts any subset of `full_name`, `phone_number`, and `email`, under the
+rules of the website's profile page. A new email address also needs the member's
+`current_password`, because password resets are sent there; without it the request
+returns `422` with a message under `current_password`. Password attempts are
+rate-limited. `phone_number` is one string: either a Tanzanian local number or an
+international number starting with `+`. It must be unique. Church, role, approval, Bahasha number, Jumuiya, and groups are
 staff-managed and read-only to mobile members.
+
+`GET /me/details` returns the member's own education, work, and residence, and
+`PATCH /me/details` updates any subset of them. As on the website's profile page,
+a signed-in member's changes are saved at once and audited; they need no email
+code and no staff approval. All values are strings, empty when not provided:
+
+```json
+{
+  "education": "Diploma",
+  "occupation": "Teacher",
+  "workplace": "",
+  "professional_skills": "Music, Teaching",
+  "residence_area": "Sinza",
+  "residence_neighborhood": "Mori",
+  "residence_street": "",
+  "residence_house_number": "",
+  "residence_directions": ""
+}
+```
 
 Photo uploads accept JPEG, PNG, or WebP, with a maximum configured size of 5 MB.
 The server validates actual image content and stores a normalized image. The photo
@@ -653,7 +701,7 @@ Still required before mobile payments can be enabled:
    timeout, retry, and reconciliation behavior.
 2. Implement signed callback verification and scheduled reconciliation for live
    providers, reusing the atomic contribution-posting path proven by mock mode.
-3. Add shared production-cache throttling for authentication and payment routes.
+3. Add shared production-cache throttling for payment routes.
 4. Add provider callback, reconciliation, and payment failure-path tests.
 
 Category public UUIDs and configurable mobile-card/payment fields already exist.

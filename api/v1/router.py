@@ -3,9 +3,11 @@ from ninja import Router
 
 from categories.api.router import router as categories_router
 from contributions.api.router import router as contributions_router
+from members.api.details import router as member_details_router
 from members.api.router import router as members_router
 from notifications.api.router import router as notifications_router
 from payments.api.router import router as payments_router
+from users.api.password import router as password_router
 from users.api.router import router as auth_router
 
 
@@ -27,7 +29,9 @@ def api_health(request):
 
 
 router.add_router("/auth", auth_router)
+router.add_router("/auth", password_router)
 router.add_router("", members_router)
+router.add_router("", member_details_router)
 router.add_router("", categories_router)
 router.add_router("", contributions_router)
 router.add_router("", notifications_router)

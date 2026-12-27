@@ -8,6 +8,7 @@ from api.common.errors import ApiError
 from api.common.schemas import ErrorSchema, MessageSchema
 from audit_logs.services import create_audit_log
 from users.api.auth import logout_bearer
+from users.api.limits import enforce_limit
 from users.api.schemas import (
     PasswordForgotSchema,
     RefreshRequestSchema,
@@ -15,6 +16,7 @@ from users.api.schemas import (
     TokenResponseSchema,
 )
 from users.models import ApiTokenSession, User
+from users.sign_in import membership_notice
 from users.tokens import (
     active_member_for_user,
     issue_token_pair,
@@ -24,6 +26,7 @@ from users.tokens import (
 
 
 router = Router(tags=["authentication"])
+LIMIT_ERRORS = {429: ErrorSchema, 503: ErrorSchema}
 
 
 def user_for_identifier(identifier):
@@ -41,11 +44,17 @@ def user_for_identifier(identifier):
 @router.post(
     "/token",
     auth=None,
-    response={200: TokenResponseSchema, 401: ErrorSchema, 403: ErrorSchema},
+    response={
+        200: TokenResponseSchema, 401: ErrorSchema, 403: ErrorSchema, 422: ErrorSchema, **LIMIT_ERRORS,
+    },
 )
 def create_token(request, payload: TokenRequestSchema):
     """Authenticate an approved member and issue a device-bound token pair."""
 
+    candidate = user_for_identifier(payload.identifier)
+    username = candidate.username if candidate else payload.identifier.strip()
+    # Count the username, phone number, and website sign-in as one account.
+    enforce_limit(request, "login", username)
     if payload.device.platform not in dict(ApiTokenSession.PLATFORM_CHOICES):
         raise ApiError(
             "VALIDATION_ERROR",
@@ -53,13 +62,10 @@ def create_token(request, payload: TokenRequestSchema):
             status=422,
             fields={"device.platform": ["Use android or ios."]},
         )
-    candidate = user_for_identifier(payload.identifier)
-    user = authenticate(
-        request,
-        username=candidate.username if candidate else payload.identifier,
-        password=payload.password,
-    )
+    user = authenticate(request, username=username, password=payload.password)
     if user is None:
+        if notice := membership_notice(username, payload.password):
+            raise ApiError("MEMBER_NOT_APPROVED", notice, status=403)
         raise ApiError(
             "AUTHENTICATION_FAILED",
             "The identifier or password is incorrect.",
@@ -82,11 +88,12 @@ def create_token(request, payload: TokenRequestSchema):
 @router.post(
     "/token/refresh",
     auth=None,
-    response={200: TokenResponseSchema, 401: ErrorSchema, 403: ErrorSchema},
+    response={200: TokenResponseSchema, 401: ErrorSchema, 403: ErrorSchema, **LIMIT_ERRORS},
 )
 def refresh_token(request, payload: RefreshRequestSchema):
     """Rotate a valid refresh token and invalidate its predecessor."""
 
+    enforce_limit(request, "token_refresh", payload.refresh_token)
     return rotate_refresh_token(payload.refresh_token)
 
 
@@ -115,11 +122,12 @@ def logout(request):
 @router.post(
     "/password/forgot",
     auth=None,
-    response={202: MessageSchema},
+    response={202: MessageSchema, **LIMIT_ERRORS},
 )
 def forgot_password(request, payload: PasswordForgotSchema):
     """Send recovery mail without revealing whether an account exists."""
 
+    enforce_limit(request, "recovery", payload.email)
     form = PasswordResetForm({"email": payload.email.strip()})
     if form.is_valid():
         form.save(

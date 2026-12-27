@@ -207,8 +207,10 @@ class ProfileUpdateForm(PhoneNumberFormMixin, forms.ModelForm):
         """Require the password to change where access codes and resets are sent."""
 
         cleaned_data = super().clean()
-        if self.email_changed and not self.instance.check_password(cleaned_data.get("current_password") or ""):
-            self.add_error("current_password", "Enter your current password to change your email.")
+        password = cleaned_data.get("current_password") or ""
+        if self.email_changed and not self.instance.check_password(password):
+            self.add_error("current_password", "Your current password is incorrect." if password
+                           else "Enter your current password to change your email.")
         return cleaned_data
 
     def save(self, commit=True):

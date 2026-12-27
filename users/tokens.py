@@ -11,6 +11,7 @@ from django.utils import timezone
 from api.common.errors import ApiError
 from members.models import Member
 from users.models import ApiTokenSession, User
+from users.sign_in import MEMBERSHIP_NOTICES
 
 
 ACCESS_TOKEN_LIFETIME = timedelta(minutes=15)
@@ -66,7 +67,7 @@ def active_member_for_user(user):
     if not member.is_active or member.approval_status != "APPROVED":
         raise ApiError(
             "MEMBER_NOT_APPROVED",
-            "Your membership is awaiting approval.",
+            MEMBERSHIP_NOTICES.get(member.approval_status, "Your membership is not active."),
             status=403,
         )
     if not member.church.is_active:

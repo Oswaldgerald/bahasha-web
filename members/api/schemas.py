@@ -37,10 +37,12 @@ class MemberSchema(Schema):
 
 
 class MemberUpdateSchema(Schema):
-    """Limit member self-service updates to approved profile fields."""
+    """Accept the website profile's fields; omitted ones are kept."""
 
     full_name: str | None = None
+    phone_number: str | None = None
     email: str | None = None
+    current_password: str | None = None
 
 
 class ActiveYearSchema(Schema):

@@ -9,9 +9,9 @@ from api.common.errors import ApiError
 from api.common.schemas import ErrorSchema
 from audit_logs.services import create_audit_log
 from users.api.auth import member_bearer
+from users.api.limits import enforce_limit
 from users.api.schemas import TokenResponseSchema
 from users.models import User
-from users.rate_limits import throttle_response
 from users.tokens import issue_token_pair, token_response
 
 router = Router(tags=["authentication"])
@@ -27,16 +27,6 @@ class PasswordChangeSchema(Schema):
 
     current_password: str
     new_password: str
-
-
-def enforce_password_limit(request):
-    """Stop a stolen session from being used to guess the current password."""
-    limited = throttle_response(request, "password_change", str(request.auth.user.pk))
-    if limited is None:
-        return
-    if limited.status_code == 429:
-        raise ApiError("RATE_LIMITED", "Too many attempts. Please wait before trying again.", status=429)
-    raise ApiError("SERVICE_UNAVAILABLE", "This service is temporarily unavailable. Try again shortly.", status=503)
 
 
 def password_errors(form):
@@ -58,7 +48,8 @@ def password_errors(form):
 @sensitive_variables("payload", "form")
 def change_password(request, payload: PasswordChangeSchema):
     """Change the password, end every mobile session, and renew this device's."""
-    enforce_password_limit(request)
+    # Stop a stolen session from being used to guess the current password.
+    enforce_limit(request, "password_change", str(request.auth.user.pk))
     member = request.auth.member
     with transaction.atomic():
         user = User.objects.select_for_update().get(pk=request.auth.user.pk)

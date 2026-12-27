@@ -208,6 +208,17 @@ def split_phone_number(value):
     return "255", digits.removeprefix("0")
 
 
+def typed_phone_parts(value):
+    """Split a number typed in one box, treating local numbers as Tanzanian."""
+
+    value = (value or "").strip()
+    if not value.startswith("+"):
+        return "255", value
+    code, local_number = split_phone_number(value)
+    known = re.sub(r"\D", "", value).startswith(code)
+    return code, local_number if known else ""
+
+
 def normalize_phone_number(country_code, local_number):
     """Validate and return one canonical E.164-style phone number."""
 

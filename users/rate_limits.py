@@ -13,6 +13,8 @@ logger = logging.getLogger(__name__)
 # Fixed windows, shared across workers when the Redis backend is configured.
 POLICIES = {
     "login": (60, 30, 8),
+    # Phones renew every 15 minutes, and many can share one mobile network address.
+    "token_refresh": (60, 300, 10),
     # A congregation may register together from one shared connection.
     "registration": (600, 60, None),
     "recovery": (900, 15, 4),

@@ -3,6 +3,7 @@
 import json
 import uuid
 
+from django.core.cache import caches
 from django.test import TestCase, override_settings
 
 from audit_logs.models import AuditLog
@@ -14,6 +15,7 @@ PASSWORD = "Synthetic-Pass-2026"
 NEW_PASSWORD = "Replacement-Pass-2027"
 DETAILS = "/api/v1/me/details"
 CHANGE = "/api/v1/auth/password/change"
+PROFILE = "/api/v1/me"
 
 
 class MobileSelfServiceTestCase(TestCase):
@@ -102,3 +104,66 @@ class MobilePasswordTests(MobileSelfServiceTestCase):
         statuses = [self.change(current="wrong").status_code for _ in range(11)]
         self.assertEqual(statuses[-1], 429)
         self.assertEqual(self.change().json()["error"]["code"], "RATE_LIMITED")
+
+
+class MobileProfileTests(MobileSelfServiceTestCase):
+    def setUp(self):
+        super().setUp()
+        User.objects.filter(pk=self.user.pk).update(email="amina@example.test")
+
+    def update(self, **changes):
+        return self.call("patch", PROFILE, changes)
+
+    def stored(self):
+        self.user.refresh_from_db()
+        return self.user.full_name, self.user.phone_number, self.user.email
+
+    def assert_refused(self, response, field):
+        self.assertEqual(response.status_code, 422, response.content)
+        self.assertEqual(list(response.json()["error"]["fields"]), [field])
+        self.assertEqual(self.stored(), ("Amina Mushi", "+255700300001", "amina@example.test"))
+
+    def test_name_and_phone_change_without_a_password(self):
+        response = self.update(full_name=" Amina Juma ", phone_number="0711 222 333")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["full_name"], "Amina Juma")
+        self.assertEqual(response.json()["phone_number"], "+255711222333")
+        self.assertEqual(self.stored(), ("Amina Juma", "+255711222333", "amina@example.test"))
+        self.assertEqual(self.call("get", PROFILE).status_code, 200)
+
+    def test_international_numbers_keep_their_country(self):
+        for typed, saved in (("+254 712 345 678", "+254712345678"), ("+255 0711 222 333", "+255711222333"),
+                             ("255711222334", "+255711222334")):
+            with self.subTest(typed=typed):
+                self.assertEqual(self.update(phone_number=typed).json()["phone_number"], saved)
+
+    def test_invalid_or_taken_details_are_reported_by_field(self):
+        User.objects.create_user(username="taken", password=PASSWORD, full_name="Taken", role="MEMBER",
+                                 phone_number="255700300002")
+        for field, value in (("full_name", " "), ("full_name", None), ("phone_number", ""), ("phone_number", "12"),
+                             ("phone_number", "+999 712 345 678"), ("phone_number", "0700300002")):
+            with self.subTest(field=field, value=value):
+                self.assert_refused(self.update(**{field: value}), field)
+        self.assert_refused(self.update(email="not-an-email", current_password=PASSWORD), "email")
+
+    def test_email_change_needs_the_current_password(self):
+        self.assert_refused(self.update(email="new@example.test"), "current_password")
+        self.assert_refused(self.update(email="", full_name="Other"), "current_password")
+        self.assert_refused(self.update(email="new@example.test", current_password="wrong"), "current_password")
+        response = self.update(email="new@example.test", current_password=PASSWORD)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(self.stored()[2], "new@example.test")
+        self.assertTrue(AuditLog.objects.filter(description__contains="changed the email address").exists())
+
+    def test_staff_managed_fields_are_ignored(self):
+        self.update(full_name="Amina Juma", username="claimed", role="ADMIN", is_active=False)
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.username, self.user.role, self.user.is_active), ("self-member", "MEMBER", True))
+
+    @override_settings(AUTH_THROTTLE_ENABLED=True)
+    def test_guessing_the_password_through_the_profile_is_limited(self):
+        caches["auth_limits"].clear()
+        self.addCleanup(caches["auth_limits"].clear)
+        statuses = [self.update(email="new@example.test", current_password="wrong").status_code for _ in range(11)]
+        self.assertEqual(statuses[-1], 429)
+        self.assertEqual(self.update(full_name="Amina Juma").status_code, 200)

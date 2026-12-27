@@ -200,8 +200,8 @@ Token response:
 
 The first bootstrap response prevents the mobile home screen from making several
 independent requests. It is not a replacement for the canonical detail endpoints.
-The initial profile update allowlist is `full_name` and `email`. Phone-number
-changes require a future verification workflow and are not accepted by `PATCH /me`.
+`PATCH /me` accepts `full_name`, `phone_number`, and `email` under the website's
+profile rules. A change of email also requires the current password.
 
 ### Categories, targets, and history
 

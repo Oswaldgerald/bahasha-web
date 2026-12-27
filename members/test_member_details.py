@@ -172,9 +172,10 @@ class MemberEmailTests(MemberDetailsTestCase):
         })
 
     def test_email_change_needs_the_current_password_and_is_audited(self):
-        for password in ("", "wrong"):
+        for password, message in (("", "Enter your current password to change your email."),
+                                  ("wrong", "Your current password is incorrect.")):
             refused = self.save(email="new@example.com", current_password=password)
-            self.assertEqual(list(refused.json()["errors"]), ["current_password"])
+            self.assertEqual(refused.json()["errors"], {"current_password": [message]})
         self.user.refresh_from_db()
         self.assertEqual(self.user.email, "")
         self.assertEqual(self.save(email="new@example.com", current_password="Synthetic-Pass-2026").status_code, 200)

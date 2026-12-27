@@ -37,6 +37,9 @@ function firstStepWithErrors(errors) {
 
 function interpret(response, result) {
     if (response.ok && result.redirect) return { redirect: result.redirect };
+    if (response.status === 409 && result.resubmissionVerificationRequired) {
+        return { verificationRequired: true };
+    }
     if (!result.errors) return { errors: {}, notice: result.error || UNAVAILABLE, step: -1 };
     return {
         errors: result.errors,

@@ -43,6 +43,9 @@ internet. The launch Compose override publishes Gunicorn on loopback only.
    phone using a test record with an email on file, then enter the code.
    Keep shared Redis rate limiting enabled. Email verification does not approve
    membership, and the church-office option remains available.
+   Rejected applicants must verify a code sent to the email on their previous
+   application before resubmitting. Applicants without access to that inbox
+   should contact the church office.
    Keep `PAYMENTS_ENABLED=False` and `PAYMENT_PROVIDER_MODE=live`.
 
 ## Start and verify

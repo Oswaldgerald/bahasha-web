@@ -8,6 +8,7 @@ import { RegistrationForm } from "./form";
 import { NETWORK_ERROR, PASSWORD_MISMATCH, passwordsDiffer, sendRegistration, validateStep } from "./submission";
 import { useRipple } from "./ripple";
 import { MembershipLookup } from "./membershipLookup";
+import { ResubmissionVerification } from "./resubmissionVerification";
 
 const LAST_STEP = STEPS.length - 1;
 const DETAIL_FOR = { is_baptized: "baptism_date", is_confirmed: "confirmation_date", volunteer_interest: "church_groups" };
@@ -38,6 +39,7 @@ function Registration({ config }) {
     const [errors, setErrors] = useState({});
     const [notice, setNotice] = useState("");
     const [busy, setBusy] = useState(false);
+    const [resubmission, setResubmission] = useState(null);
     const [skips, setSkips] = useState(0);
     const pageRef = useRef(null);
     const formRef = useRef(null);
@@ -64,13 +66,18 @@ function Registration({ config }) {
         if (validateStep(formRef.current, current)) goTo(current + 1);
     }
 
-    function applyOutcome(outcome) {
+    function applyOutcome(outcome, data) {
         if (outcome.redirect) {
             window.location.assign(outcome.redirect);
             return;
         }
+        if (outcome.verificationRequired && config.emailApplicationCodeUrl) {
+            setResubmission(data);
+            setBusy(false);
+            return;
+        }
         setErrors(outcome.errors);
-        setNotice(outcome.notice);
+        setNotice(outcome.notice || "Email verification is unavailable. Contact your church office.");
         setBusy(false);
         if (outcome.step >= 0) goTo(outcome.step);
     }
@@ -92,10 +99,14 @@ function Registration({ config }) {
             setErrors(PASSWORD_MISMATCH);
             return;
         }
+        submitData(data);
+    }
+
+    function submitData(data) {
         setBusy(true);
         setErrors({});
         setNotice("");
-        sendRegistration(config, data).then(applyOutcome).catch(handleFailure);
+        sendRegistration(config, data).then(outcome => applyOutcome(outcome, data)).catch(handleFailure);
     }
 
     function answer(name, value) {
@@ -132,7 +143,7 @@ function Registration({ config }) {
         : [["new", "New Registration", UserPlus], ["existing", "Existing Member", ContactRound]];
     return <div className="reg-page" ref={pageRef}>
         <main className="reg-card" aria-labelledby="reg-title">
-            <Sidebar current={current} busy={busy} onSelect={goTo} showSteps={tab === "new" && config.available} />
+            <Sidebar current={current} busy={busy} onSelect={goTo} showSteps={tab === "new" && config.available && !resubmission} />
             <section className="reg-main">
                 <div className="reg-entry-tabs" role="tablist" aria-label="Registration options"
                     onKeyDown={event => {
@@ -150,7 +161,16 @@ function Registration({ config }) {
                 </div>
                 {!config.signedIn && <div id="reg-entry-new" role="tabpanel" aria-labelledby="reg-tab-new" hidden={tab !== "new"}>
                     {config.available
-                        ? <RegistrationForm formRef={formRef} state={state} context={context} actions={actions} />
+                        ? <>
+                            <div hidden={Boolean(resubmission)}>
+                                <RegistrationForm formRef={formRef} state={state} context={context} actions={actions} />
+                            </div>
+                            {resubmission && <ResubmissionVerification config={config} registration={resubmission}
+                                onCancel={() => setResubmission(null)} onVerified={() => {
+                                    setResubmission(null);
+                                    submitData(resubmission);
+                                }} />}
+                        </>
                         : <Unavailable loginUrl={config.loginUrl} />}
                 </div>}
                 <div id="reg-entry-existing" role="tabpanel" aria-labelledby="reg-tab-existing" hidden={tab !== "existing"}>

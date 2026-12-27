@@ -219,6 +219,40 @@ class RegistrationWizardTests(BrowserTestCase):
         member = Member.objects.get(user__username="neema.test")
         self.assertEqual((member.approval_status, member.jumuiya.name), ("PENDING", "Amani"))
 
+    @override_settings(APPLICATION_EMAIL_VERIFICATION=True, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_rejected_application_requires_email_code_before_resubmission(self):
+        church = create_church(3)
+        user = User.objects.create_user(
+            username="previous.applicant", full_name="Previous Name", phone_number="+255712000001", role="MEMBER",
+            email="previous@example.com", church=church, is_active=False,
+        )
+        member = Member.objects.create(
+            user=user, church=church, bahasha_number="103", approval_status="REJECTED", is_active=False,
+        )
+        self.page.set_viewport_size(MOBILE)
+        self.open(reverse("member_registration"))
+        self.reach_education_step()
+        self.page.get_by_role("button", name="Skip for now").click()
+        self.page.locator("#id_phone_number").fill("712000001")
+        self.proceed()
+        self.page.locator("#id_username").fill("previous.applicant")
+        for name in ("password", "password_confirmation"):
+            self.page.locator(f"#id_{name}").fill("synthetic-Pass-2026")
+        self.page.get_by_role("button", name="Submit registration").click()
+        self.see(self.page.get_by_role("heading", name="Verify your email", exact=False))
+        member.refresh_from_db()
+        self.assertEqual(member.approval_status, "REJECTED")
+        self.assert_fits_viewport()
+        with self.page.expect_response(lambda response: response.url.endswith("/application/email-code/")):
+            self.page.get_by_role("button", name="Send code by email").click()
+        self.assertEqual(mail.outbox[-1].to, ["previous@example.com"])
+        code = re.search(r"\b[0-9]{12}\b", mail.outbox[-1].body).group()
+        self.page.locator("#resubmission-code").fill(code)
+        self.page.get_by_role("button", name="Verify and submit again").click()
+        self.page.wait_for_url("**" + reverse("member_registration_complete"))
+        member.refresh_from_db()
+        self.assertEqual((member.approval_status, member.user.full_name), ("PENDING", "Neema Test"))
+
     def choose_photo(self, name, mime, content):
         self.page.locator("#id_profile_picture").set_input_files({"name": name, "mimeType": mime, "buffer": content})
 

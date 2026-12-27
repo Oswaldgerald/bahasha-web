@@ -27,6 +27,7 @@ from members.services import MemberAlreadyReviewed, review_member
 from members.web_editor import csv_download
 from .models import Member
 from .registration_forms import MemberRegistrationForm
+from .resubmission import GRANT_KEY, ResubmissionVerificationRequired
 from web.access import (
     member_management_required,
     scope_queryset_to_church,
@@ -138,16 +139,24 @@ def member_registration_create(request):
     if form.is_valid():
         try:
             with transaction.atomic():
-                member = form.save()
+                member = form.save(resubmission_grant=request.session.get(GRANT_KEY))
                 create_audit_log(
                     user=member.user, church=member.church, action="MEMBER_CREATED",
                     description="Member registered again after an earlier rejection."
                     if form.rejected_application else "Member submitted a registration for approval.",
                     entity_type="Member", entity_id=member.pk, request=request,
                 )
+        except ResubmissionVerificationRequired:
+            return JsonResponse({
+                "resubmissionVerificationRequired": bool(settings.APPLICATION_EMAIL_VERIFICATION),
+                "error": "Verify your registered email before submitting again." if settings.APPLICATION_EMAIL_VERIFICATION
+                else "Email verification is unavailable. Contact your church office to register again.",
+            }, status=409)
         except (IntegrityError, ValidationError):
             form.add_error(None, "Registration could not be saved. Contact your church office if you already have an account.")
         else:
+            if form.rejected_application:
+                request.session.pop(GRANT_KEY, None)
             request.session["member_registration_submitted"] = True
             return JsonResponse({"redirect": reverse("member_registration_complete")}, status=201)
     return JsonResponse({"errors": form.errors.get_json_data()}, status=422)
